@@ -1,24 +1,26 @@
-package br.com.nfse.sdk.api;
+package br.com.emissornfse.api;
 
-import br.com.nfse.sdk.Ambiente;
-import br.com.nfse.sdk.Nfse;
-import br.com.nfse.sdk.NfseContext;
-import br.com.nfse.sdk.certificate.CertificadoA1;
-import br.com.nfse.sdk.http.NfseBinaryResponse;
-import br.com.nfse.sdk.http.NfseHttpResponse;
-import br.com.nfse.sdk.service.EmissaoNfseResult;
-import br.com.nfse.sdk.service.SuccessfulXmlLogger;
-import br.com.nfse.sdk.xml.dps.Dps;
-import br.com.nfse.sdk.xml.dps.DpsReemissao;
-import br.com.nfse.sdk.xml.dps.DpsXmlReader;
-import br.com.nfse.sdk.xml.evento.CancelamentoNfse;
+import br.com.emissornfse.Ambiente;
+import br.com.emissornfse.Leiaute;
+import br.com.emissornfse.Nfse;
+import br.com.emissornfse.NfseContext;
+import br.com.emissornfse.certificate.CertificadoA1;
+import br.com.emissornfse.http.NfseBinaryResponse;
+import br.com.emissornfse.http.NfseHttpResponse;
+import br.com.emissornfse.service.Rejeicao;
+import br.com.emissornfse.service.ResultadoEmissao;
+import br.com.emissornfse.service.SuccessfulXmlLogger;
+import br.com.emissornfse.xml.dps.Dps;
+import br.com.emissornfse.xml.dps.DpsReemissao;
+import br.com.emissornfse.xml.dps.DpsXmlReader;
+import br.com.emissornfse.xml.evento.CancelamentoNfse;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Optional;
+import java.util.List;
 
 /**
- * Facade de alto nivel da SDK: uma chamada por operacao de NFS-e, compartilhada por CLI e MCP.
+ * Facade de alto nivel da SDK: uma chamada por operacao de NFS-e, usada pela CLI.
  * Centraliza a trava de producao: operacoes de escrita em PRODUCAO exigem confirmacao explicita.
  * Sem dependencias externas (mantem a SDK zero-dep).
  */
@@ -27,8 +29,23 @@ public final class NfseRunner {
     private NfseRunner() {
     }
 
+    /**
+     * @param statusHttp status da resposta que decidiu o resultado; numa emissao pendente, o da ultima
+     *     resposta ao envio, ou 0 se o envio nao teve resposta
+     * @param sucesso a NFS-e foi autorizada
+     * @param corpo corpo da mesma resposta de {@code statusHttp}; {@code null} se nao houve resposta
+     * @param pendente nao deu para confirmar se a nota foi criada; reenvie o arquivo de
+     *     {@code xmlLogPath} com {@link #retomar}, sem montar outra DPS
+     * @param erros rejeicoes da Sefin, quando a DPS foi recusada
+     * @param xmlLogPath arquivo com a DPS assinada (gravado quando autorizada ou pendente)
+     * @param nfseXml XML autorizado da NFS-e, ja descompactado; {@code null} se nao foi obtido
+     * @param consulta numa emissao pendente, a resposta da consulta pelo Id da DPS; {@code null} se
+     *     a consulta nao foi feita ou nao teve resposta
+     */
     public record EmissaoResult(int statusHttp, boolean sucesso, String ambiente,
-                                String chaveAcesso, String corpo, String xmlLogPath) {
+                                String chaveAcesso, String corpo, String xmlLogPath,
+                                boolean pendente, String idDps, List<Rejeicao> erros, String motivoPendencia,
+                                String nfseXml, RespostaSimples consulta) {
     }
 
     public record RespostaSimples(int statusHttp, boolean sucesso, String ambiente, String corpo) {
@@ -54,14 +71,24 @@ public final class NfseRunner {
         );
     }
 
+    /** Emite no leiaute 1.01, salvo se o payload pedir outro em {@code versaoDps}. */
     public static EmissaoResult emitir(EmitirNfseRequest request, Ambiente ambiente,
+                                       CertificadoA1 cert, boolean confirmarProducao) {
+        return emitir(request, ambiente, Leiaute.V1_01, cert, confirmarProducao);
+    }
+
+    /**
+     * Emite a partir do payload. O leiaute informado vale quando o payload nao traz {@code versaoDps};
+     * se trouxer, a versao do payload decide o leiaute e o endereco.
+     */
+    public static EmissaoResult emitir(EmitirNfseRequest request, Ambiente ambiente, Leiaute leiautePadrao,
                                        CertificadoA1 cert, boolean confirmarProducao) {
         exigirConfirmacaoProducao(ambiente, confirmarProducao);
         validarCertificado(cert);
         // Quando o prestador nao informa documento, herdamos o do certificado — que precisa existir.
         String cpfCnpjPrestador = cert.cpfCnpj().orElseThrow(() -> new IllegalStateException(
             "Nao foi possivel extrair CPF/CNPJ do certificado; informe o documento do prestador no payload."));
-        Dps dps = request.toDps(cpfCnpjPrestador);
+        Dps dps = request.toDps(cpfCnpjPrestador, leiautePadrao);
         return emitirDps(dps, ambiente, cert, "emitir");
     }
 
@@ -74,41 +101,104 @@ public final class NfseRunner {
         return emitirDps(dps, ambiente, cert, "emitir-de-exemplo");
     }
 
+    /**
+     * Retoma uma emissao que terminou pendente, a partir do arquivo da DPS assinada. Consulta a Sefin
+     * antes de reenviar, para nao duplicar a nota.
+     */
+    public static EmissaoResult retomar(String dpsAssinada, Ambiente ambiente,
+                                        CertificadoA1 cert, boolean confirmarProducao) {
+        exigirConfirmacaoProducao(ambiente, confirmarProducao);
+        validarCertificado(cert);
+        Dps dps = DpsXmlReader.read(dpsAssinada);
+        Nfse nfse = nfse(ambiente, dps.leiaute(), cert);
+        return resultado(nfse.transmissor().retomar(dpsAssinada), dpsAssinada, ambiente, "retomar");
+    }
+
+    // Assina, grava a DPS e so entao transmite: se a resposta se perder, o arquivo permite retomar.
     private static EmissaoResult emitirDps(Dps dps, Ambiente ambiente, CertificadoA1 cert, String operacao) {
-        Nfse nfse = nfse(ambiente, cert);
-        EmissaoNfseResult result = nfse.contribuinte().emitirDetalhado(dps);
-        Optional<Path> xmlLog = SuccessfulXmlLogger.saveIfSuccessful(
-            ambienteLabel(ambiente) + "-" + operacao, result.response(), result.signedXml());
-        NfseHttpResponse response = result.response();
-        return new EmissaoResult(
-            response.statusCode(),
-            response.isSuccessful(),
-            ambienteLabel(ambiente),
-            campo(response.body(), "chaveAcesso"),
-            response.body(),
-            xmlLog.map(p -> p.toAbsolutePath().normalize().toString()).orElse(null)
-        );
+        Nfse nfse = nfse(ambiente, dps.leiaute(), cert);
+        String assinada = nfse.contribuinte().assinar(dps);
+        return resultado(nfse.transmissor().enviar(assinada), assinada, ambiente, operacao);
+    }
+
+    static EmissaoResult resultado(ResultadoEmissao resultado, String assinada, Ambiente ambiente,
+                                   String operacao) {
+        String rotulo = ambienteLabel(ambiente) + "-" + operacao;
+        return switch (resultado) {
+            case ResultadoEmissao.Autorizada autorizada -> new EmissaoResult(
+                autorizada.resposta().statusHttp(), true, ambienteLabel(ambiente), autorizada.chaveAcesso(),
+                autorizada.resposta().corpo(),
+                caminho(SuccessfulXmlLogger.save(rotulo, autorizada.chaveAcesso(), assinada)),
+                false, autorizada.idDps(), List.of(), null, autorizada.nfseXml(), null);
+            case ResultadoEmissao.Rejeitada rejeitada -> new EmissaoResult(
+                rejeitada.resposta().statusHttp(), false, ambienteLabel(ambiente), null,
+                rejeitada.resposta().corpo(), null, false, rejeitada.idDps(), rejeitada.rejeicoes(), null, null,
+                null);
+            // Mesmo pendente, o que a Sefin respondeu ao envio e a consulta vai para a saida.
+            case ResultadoEmissao.Pendente pendente -> new EmissaoResult(
+                pendente.respostaEnvio() == null ? 0 : pendente.respostaEnvio().statusHttp(),
+                false, ambienteLabel(ambiente), null,
+                pendente.respostaEnvio() == null ? null : pendente.respostaEnvio().corpo(),
+                caminho(SuccessfulXmlLogger.save(rotulo + "-PENDENTE", pendente.idDps(), assinada)),
+                true, pendente.idDps(),
+                pendente.respostaEnvio() == null ? List.of() : pendente.respostaEnvio().erros(),
+                pendente.motivo(), null,
+                pendente.respostaConsulta() == null ? null : new RespostaSimples(
+                    pendente.respostaConsulta().statusHttp(), pendente.respostaConsulta().sucessoHttp(),
+                    ambienteLabel(ambiente), pendente.respostaConsulta().corpo()));
+        };
+    }
+
+    private static String caminho(Path arquivo) {
+        return arquivo.toAbsolutePath().normalize().toString();
     }
 
     public static RespostaSimples consultar(String chaveAcesso, Ambiente ambiente, CertificadoA1 cert) {
-        NfseHttpResponse response = nfse(ambiente, cert).contribuinte().consultarNfse(chaveAcesso);
+        return consultar(chaveAcesso, ambiente, Leiaute.V1_01, cert);
+    }
+
+    public static RespostaSimples consultar(String chaveAcesso, Ambiente ambiente, Leiaute leiaute,
+                                            CertificadoA1 cert) {
+        NfseHttpResponse response = nfse(ambiente, leiaute, cert).contribuinte().consultarNfse(chaveAcesso);
+        return new RespostaSimples(response.statusCode(), response.isSuccessful(), ambienteLabel(ambiente), response.body());
+    }
+
+    /** Consulta a NFS-e gerada a partir de uma DPS, pelo Id da DPS. */
+    public static RespostaSimples consultarDps(String idDps, Ambiente ambiente, Leiaute leiaute,
+                                               CertificadoA1 cert) {
+        NfseHttpResponse response = nfse(ambiente, leiaute, cert).contribuinte().consultarDps(idDps);
         return new RespostaSimples(response.statusCode(), response.isSuccessful(), ambienteLabel(ambiente), response.body());
     }
 
     public static RespostaSimples cancelar(String chaveAcesso, String cpfCnpjAutor, int numeroPedido,
                                            String codigoMotivo, String descricaoMotivo,
                                            Ambiente ambiente, CertificadoA1 cert, boolean confirmarProducao) {
+        return cancelar(chaveAcesso, cpfCnpjAutor, numeroPedido, codigoMotivo, descricaoMotivo, ambiente,
+            Leiaute.V1_01, cert, confirmarProducao);
+    }
+
+    public static RespostaSimples cancelar(String chaveAcesso, String cpfCnpjAutor, int numeroPedido,
+                                           String codigoMotivo, String descricaoMotivo,
+                                           Ambiente ambiente, Leiaute leiaute, CertificadoA1 cert,
+                                           boolean confirmarProducao) {
         exigirConfirmacaoProducao(ambiente, confirmarProducao);
         validarCertificado(cert);
         String autor = (cpfCnpjAutor == null || cpfCnpjAutor.isBlank()) ? cert.cpfCnpj().orElse(null) : cpfCnpjAutor;
         CancelamentoNfse cancelamento = new CancelamentoNfse(
-            chaveAcesso, autor, OffsetDateTime.now(), numeroPedido, codigoMotivo, descricaoMotivo, "nfse-java-mcp");
-        NfseHttpResponse response = nfse(ambiente, cert).contribuinte().cancelar(cancelamento);
+            chaveAcesso, autor, OffsetDateTime.now(), numeroPedido, codigoMotivo, descricaoMotivo,
+            EmitirNfseRequest.VERSAO_APLICATIVO);
+        NfseHttpResponse response = nfse(ambiente, leiaute, cert).contribuinte().cancelar(cancelamento);
         return new RespostaSimples(response.statusCode(), response.isSuccessful(), ambienteLabel(ambiente), response.body());
     }
 
+    /**
+     * @deprecated a API oficial de download do DANFSe foi mandada desligar pela NT 008/2026; gere o
+     *     PDF a partir do XML com a biblioteca xml-danfse-br.
+     */
+    @Deprecated
+    @SuppressWarnings("deprecation")
     public static PdfResult baixarPdf(String chaveAcesso, Path saida, Ambiente ambiente, CertificadoA1 cert) {
-        NfseBinaryResponse response = nfse(ambiente, cert).danfse().baixarPdf(chaveAcesso, saida);
+        NfseBinaryResponse response = nfse(ambiente, Leiaute.V1_01, cert).danfse().baixarPdf(chaveAcesso, saida);
         return new PdfResult(
             response.statusCode(),
             response.isSuccessful(),
@@ -133,6 +223,14 @@ public final class NfseRunner {
         throw new IllegalArgumentException("Ambiente invalido: " + valor + " (use homologacao ou producao).");
     }
 
+    /** Converte "1.01" ou "1.02" (ou vazio, que vale 1.01) no leiaute. */
+    public static Leiaute leiaute(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return Leiaute.V1_01;
+        }
+        return Leiaute.daVersao(valor);
+    }
+
     // Assinar com certificado fora da validade gera documento invalido — falha cedo, antes da rede.
     private static void validarCertificado(CertificadoA1 cert) {
         if (cert.isExpired(Clock.systemUTC())) {
@@ -146,41 +244,15 @@ public final class NfseRunner {
         if (ambiente == Ambiente.PRODUCAO && !confirmarProducao) {
             throw new IllegalStateException(
                 "Emissao em PRODUCAO cria documento fiscal REAL. Confirme explicitamente "
-                    + "(CLI: --confirmar-producao; MCP: confirmarProducao=true).");
+                    + "(CLI: --confirmar-producao).");
         }
     }
 
-    private static Nfse nfse(Ambiente ambiente, CertificadoA1 cert) {
-        return new Nfse(NfseContext.builder().ambiente(ambiente).certificado(cert).build());
+    private static Nfse nfse(Ambiente ambiente, Leiaute leiaute, CertificadoA1 cert) {
+        return new Nfse(NfseContext.builder().ambiente(ambiente).leiaute(leiaute).certificado(cert).build());
     }
 
     private static String ambienteLabel(Ambiente ambiente) {
         return ambiente.name().toLowerCase();
-    }
-
-    /** Extrai um campo string simples de um corpo JSON (ex.: chaveAcesso), sem dependencia de parser. */
-    private static String campo(String json, String nome) {
-        if (json == null || json.isBlank()) {
-            return null;
-        }
-        String marca = "\"" + nome + "\"";
-        int i = json.indexOf(marca);
-        if (i < 0) {
-            return null;
-        }
-        i = json.indexOf(':', i + marca.length());
-        if (i < 0) {
-            return null;
-        }
-        i++;
-        while (i < json.length() && Character.isWhitespace(json.charAt(i))) {
-            i++;
-        }
-        if (i >= json.length() || json.charAt(i) != '"') {
-            return null;
-        }
-        int start = i + 1;
-        int end = json.indexOf('"', start);
-        return end < 0 ? null : json.substring(start, end);
     }
 }

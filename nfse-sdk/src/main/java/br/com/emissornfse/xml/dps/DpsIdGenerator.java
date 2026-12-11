@@ -1,5 +1,6 @@
-package br.com.nfse.sdk.xml.dps;
+package br.com.emissornfse.xml.dps;
 
+import br.com.emissornfse.Documentos;
 import java.util.Objects;
 
 public final class DpsIdGenerator {
@@ -7,12 +8,18 @@ public final class DpsIdGenerator {
     private DpsIdGenerator() {
     }
 
+    /**
+     * Monta o Id da DPS: "DPS" + municipio (7) + tipo de inscricao (1 CPF, 2 CNPJ) + inscricao (14,
+     * CPF com zeros a esquerda) + serie (5) + numero (15). Aceita CNPJ alfanumerico, que so o
+     * leiaute 1.02 valida.
+     */
     public static String generate(String cpfCnpj, String codigoMunicipio, String serie, long numeroDps) {
-        String documento = onlyDigits(cpfCnpj);
+        String documento = Documentos.normalizar(cpfCnpj);
         String municipio = onlyDigits(codigoMunicipio);
         String normalizedSerie = Objects.requireNonNull(serie, "serie is required");
 
-        if (documento.length() != 11 && documento.length() != 14) {
+        boolean cnpj = Documentos.ehCnpj(documento);
+        if (!cnpj && !Documentos.ehCpf(documento)) {
             throw new IllegalArgumentException("CPF/CNPJ do emitente deve ter 11 ou 14 digitos.");
         }
         if (municipio.length() != 7) {
@@ -25,10 +32,9 @@ public final class DpsIdGenerator {
             throw new IllegalArgumentException("Numero da DPS nao pode ser negativo.");
         }
 
-        String tipoInscricao = documento.length() == 14 ? "2" : "1";
         return "DPS"
             + municipio
-            + tipoInscricao
+            + (cnpj ? "2" : "1")
             + leftPad(documento, 14)
             + leftPad(normalizedSerie, 5)
             + leftPad(Long.toString(numeroDps), 15);

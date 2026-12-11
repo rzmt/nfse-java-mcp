@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.xml.dps;
+package br.com.emissornfse.xml.dps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -15,7 +15,7 @@ class DpsXmlReaderTest {
             DpsIdGenerator.generate("12345678000199", "3550308", "1", 10),
             2,
             OffsetDateTime.parse("2026-01-15T10:00:00-03:00"),
-            "nfse-java-mcp",
+            "emissor-nfse-br",
             "1",
             10,
             LocalDate.parse("2026-01-15"),
@@ -73,6 +73,6 @@ class DpsXmlReaderTest {
         assertEquals(0, re.infDps().valores().tributacao()
             .percentualTotalTributosSimplesNacional().compareTo(new BigDecimal("6.00")));
         assertEquals("12345678000199", re.infDps().prestador().cnpj());
-        assertEquals("nfse-java-mcp", re.infDps().versaoAplicativo());
+        assertEquals("emissor-nfse-br", re.infDps().versaoAplicativo());
     }
 }

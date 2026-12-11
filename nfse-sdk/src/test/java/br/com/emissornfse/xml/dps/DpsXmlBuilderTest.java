@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.xml.dps;
+package br.com.emissornfse.xml.dps;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

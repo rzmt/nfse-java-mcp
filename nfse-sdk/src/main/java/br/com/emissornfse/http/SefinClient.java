@@ -1,7 +1,7 @@
-package br.com.nfse.sdk.http;
+package br.com.emissornfse.http;
 
-import br.com.nfse.sdk.NfseContext;
-import br.com.nfse.sdk.xml.XmlPayloadCodec;
+import br.com.emissornfse.NfseContext;
+import br.com.emissornfse.xml.XmlPayloadCodec;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +18,7 @@ public final class SefinClient {
     public SefinClient(NfseContext context) {
         this(
             NfseHttpClient.create(context),
-            context.endpointResolver().sefin(context.ambiente())
+            context.endpointResolver().sefin(context.ambiente(), context.leiaute())
         );
     }
 

@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.xml;
+package br.com.emissornfse.xml;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;

@@ -1,6 +1,6 @@
-package br.com.nfse.sdk.xml;
+package br.com.emissornfse.xml;
 
-import br.com.nfse.sdk.certificate.CertificadoA1;
+import br.com.emissornfse.certificate.CertificadoA1;
 import java.io.ByteArrayInputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;

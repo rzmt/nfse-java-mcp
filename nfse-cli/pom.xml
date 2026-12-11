@@ -4,13 +4,13 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>io.github.rafael-matos-dev</groupId>
-        <artifactId>nfse-java-mcp</artifactId>
-        <version>0.4.5</version>
+        <groupId>io.github.rzmt</groupId>
+        <artifactId>emissor-nfse-br-parent</artifactId>
+        <version>0.5.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>nfse-cli</artifactId>
-    <name>nfse-cli</name>
+    <artifactId>emissor-nfse-br-cli</artifactId>
+    <name>emissor-nfse-br-cli</name>
     <description>CLI de NFS-e Nacional para humanos e agentes que rodam shell.</description>
 
     <!-- Aplicacao (fat jar): nao e publicada no Maven Central. -->
@@ -23,12 +23,12 @@
 
     <dependencies>
         <dependency>
-            <groupId>io.github.rafael-matos-dev</groupId>
-            <artifactId>nfse-sdk</artifactId>
+            <groupId>io.github.rzmt</groupId>
+            <artifactId>emissor-nfse-br</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.github.rafael-matos-dev</groupId>
-            <artifactId>nfse-danfse</artifactId>
+            <groupId>io.github.rzmt</groupId>
+            <artifactId>xml-danfse-br</artifactId>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
@@ -48,6 +48,7 @@
     </dependencies>
 
     <build>
+        <!-- O jar mantem o nome curto de sempre: java -jar nfse-cli.jar -->
         <finalName>nfse-cli</finalName>
         <plugins>
             <plugin>
@@ -62,7 +63,7 @@
                         <configuration>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>br.com.nfse.cli.Cli</mainClass>
+                                    <mainClass>br.com.emissornfse.cli.Cli</mainClass>
                                 </transformer>
                             </transformers>
                         </configuration>

@@ -1,16 +1,16 @@
-package br.com.nfse.sdk.api;
+package br.com.emissornfse.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import br.com.nfse.sdk.Ambiente;
-import br.com.nfse.sdk.api.EmitirNfseRequest.ServicoRequest;
-import br.com.nfse.sdk.api.EmitirNfseRequest.TomadorRequest;
-import br.com.nfse.sdk.api.EmitirNfseRequest.TributacaoRequest;
-import br.com.nfse.sdk.certificate.CertificadoA1;
-import br.com.nfse.sdk.certificate.TestPkcs12Factory;
+import br.com.emissornfse.Ambiente;
+import br.com.emissornfse.api.EmitirNfseRequest.ServicoRequest;
+import br.com.emissornfse.api.EmitirNfseRequest.TomadorRequest;
+import br.com.emissornfse.api.EmitirNfseRequest.TributacaoRequest;
+import br.com.emissornfse.certificate.CertificadoA1;
+import br.com.emissornfse.certificate.TestPkcs12Factory;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;

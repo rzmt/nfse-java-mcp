@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.certificate;
+package br.com.emissornfse.certificate;
 
 import java.util.Objects;
 import java.util.function.Function;

@@ -1,6 +1,6 @@
-package br.com.nfse.sdk;
+package br.com.emissornfse;
 
-import br.com.nfse.sdk.http.EndpointResolver;
+import br.com.emissornfse.http.EndpointResolver;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
 

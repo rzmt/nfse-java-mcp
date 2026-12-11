@@ -1,8 +1,8 @@
-package br.com.nfse.sdk.http;
+package br.com.emissornfse.http;
 
-import br.com.nfse.sdk.Ambiente;
-import br.com.nfse.sdk.NfseContext;
-import br.com.nfse.sdk.xml.XmlPayloadCodec;
+import br.com.emissornfse.Ambiente;
+import br.com.emissornfse.NfseContext;
+import br.com.emissornfse.xml.XmlPayloadCodec;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;

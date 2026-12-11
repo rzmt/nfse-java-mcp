@@ -1,11 +1,12 @@
-package br.com.nfse.cli;
+package br.com.emissornfse.cli;
 
-import br.com.nfse.sdk.Ambiente;
-import br.com.nfse.sdk.api.EmitirNfseRequest;
-import br.com.nfse.sdk.api.NfseRunner;
-import br.com.nfse.sdk.certificate.CertificadoA1;
-import br.com.nfse.sdk.xml.dps.Dps;
-import br.com.nfse.sdk.xml.dps.DpsReemissao;
+import br.com.emissornfse.Ambiente;
+import br.com.emissornfse.Leiaute;
+import br.com.emissornfse.api.EmitirNfseRequest;
+import br.com.emissornfse.api.NfseRunner;
+import br.com.emissornfse.certificate.CertificadoA1;
+import br.com.emissornfse.xml.dps.Dps;
+import br.com.emissornfse.xml.dps.DpsReemissao;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -18,7 +19,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * CLI de NFS-e Nacional. Subcomandos: cert, emitir, emitir-de-exemplo, consultar, cancelar, pdf.
+ * CLI de NFS-e Nacional. Subcomandos: cert, emitir, emitir-de-exemplo, retomar, consultar,
+ * consultar-dps, cancelar, danfse e pdf (legado).
  * Padrao homologacao; producao exige --confirmar-producao. Use --json para saida estavel.
  */
 public final class Cli {
@@ -43,7 +45,9 @@ public final class Cli {
                 case "cert" -> cert(a);
                 case "emitir" -> emitir(a);
                 case "emitir-de-exemplo" -> emitirDeExemplo(a);
+                case "retomar" -> retomar(a);
                 case "consultar" -> consultar(a);
+                case "consultar-dps" -> consultarDps(a);
                 case "cancelar" -> cancelar(a);
                 case "pdf" -> pdf(a);
                 case "danfse" -> danfse(a);
@@ -67,8 +71,15 @@ public final class Cli {
     private static void emitir(Args a) throws Exception {
         EmitirNfseRequest request = JSON.readValue(
             Files.readString(Path.of(a.required("arquivo"))), EmitirNfseRequest.class);
-        var result = NfseRunner.emitir(request, a.ambiente(), certificado(a), a.flag("confirmar-producao"));
+        var result = NfseRunner.emitir(
+            request, a.ambiente(), a.leiaute(), certificado(a), a.flag("confirmar-producao"));
         emit(a, result);
+    }
+
+    // Retoma uma emissao que terminou pendente: consulta a Sefin antes de reenviar a mesma DPS.
+    private static void retomar(Args a) throws Exception {
+        String xml = Files.readString(Path.of(a.required("xml")));
+        emit(a, NfseRunner.retomar(xml, a.ambiente(), certificado(a), a.flag("confirmar-producao")));
     }
 
     private static void emitirDeExemplo(Args a) throws Exception {
@@ -87,7 +98,11 @@ public final class Cli {
     }
 
     private static void consultar(Args a) {
-        emit(a, NfseRunner.consultar(a.required("chave"), a.ambiente(), certificado(a)));
+        emit(a, NfseRunner.consultar(a.required("chave"), a.ambiente(), a.leiaute(), certificado(a)));
+    }
+
+    private static void consultarDps(Args a) {
+        emit(a, NfseRunner.consultarDps(a.required("id"), a.ambiente(), a.leiaute(), certificado(a)));
     }
 
     private static void cancelar(Args a) {
@@ -98,6 +113,7 @@ public final class Cli {
             a.required("motivo-codigo"),
             a.required("motivo-descricao"),
             a.ambiente(),
+            a.leiaute(),
             certificado(a),
             a.flag("confirmar-producao"));
         emit(a, result);
@@ -114,13 +130,13 @@ public final class Cli {
         String xml = Files.readString(Path.of(a.required("xml")));
         Path saida = Path.of(a.getOr("saida", "danfse.pdf"));
         boolean producao = a.ambiente() == Ambiente.PRODUCAO;
-        var config = br.com.nfse.danfse.DanfseConfig.vazio();
+        var config = br.com.xmldanfse.DanfseConfig.vazio();
         String logo = a.get("logo-emitente");
         if (logo != null) {
-            config = br.com.nfse.danfse.DanfseConfig.comLogoEmitente(
-                br.com.nfse.danfse.DanfseGenerator.dataUriImagem(Path.of(logo)));
+            config = br.com.xmldanfse.DanfseConfig.comLogoEmitente(
+                br.com.xmldanfse.DanfseGenerator.dataUriImagem(Path.of(logo)));
         }
-        byte[] pdf = br.com.nfse.danfse.DanfseGenerator.gerarPdf(xml, producao, config, saida);
+        byte[] pdf = br.com.xmldanfse.DanfseGenerator.gerarPdf(xml, producao, config, saida);
         emit(a, java.util.Map.of(
             "sucesso", true,
             "caminho", saida.toAbsolutePath().normalize().toString(),
@@ -182,20 +198,31 @@ public final class Cli {
 
             Comandos:
               cert                          Valida o certificado A1 e mostra dados (CNPJ/CPF, validade).
-              emitir --arquivo nota.json    Emite uma DPS a partir de um payload JSON.
+              emitir --arquivo nota.json    Emite uma DPS a partir de um payload JSON. O tomador e opcional.
+                                            Se a resposta vier com "pendente": true, NAO emita de novo:
+                                            use o comando retomar com o arquivo indicado em xmlLogPath.
               emitir-de-exemplo --exemplo nota.xml [--numero N] [--descricao D] [--valor V]
                                             [--tomador-cpf X --tomador-nome Y] [--tomador-cnpj X]
                                             Reaproveita uma nota existente trocando so o que mudar.
+              retomar --xml dps-assinada.xml
+                                            Retoma uma emissao pendente: consulta a Sefin e so reenvia a
+                                            mesma DPS se a nota ainda nao existir.
               consultar --chave CHAVE       Consulta uma NFS-e pela chave de acesso.
+              consultar-dps --id ID_DA_DPS  Consulta a NFS-e gerada a partir de uma DPS, pelo Id da DPS.
               cancelar --chave CHAVE --motivo-codigo C --motivo-descricao D
-                                            Cancela uma NFS-e (evento 101101).
-              pdf --chave CHAVE [--saida arq.pdf]   Baixa o DANFSe/PDF da API oficial (legado, ate 2026-07-01).
+                                            Cancela uma NFS-e (evento 101101). Motivo: 1 erro na emissao,
+                                            2 servico nao prestado, 9 outros; descricao de 15 a 255 caracteres.
               danfse --xml nota.xml [--saida arq.pdf] [--logo-emitente logo.png]
                                             Gera o DANFSe/PDF localmente a partir do XML da NFS-e.
                                             --logo-emitente: logo do prestador no cabecalho (~300x120 px).
+              pdf --chave CHAVE [--saida arq.pdf]   Legado: baixa o DANFSe da API oficial, que a NT 008/2026
+                                            mandou desligar. Prefira o comando danfse.
 
             Opcoes comuns:
               --ambiente homologacao|producao   Padrao: homologacao.
+              --leiaute 1.01|1.02               Leiaute e endereco da Sefin. Padrao: 1.01. O 1.02 (NT 009)
+                                                aceita IBSCBS e CNPJ alfanumerico. Em emitir, o campo
+                                                versaoDps do payload tem prioridade.
               --confirmar-producao              Obrigatorio para emitir/cancelar em PRODUCAO (doc fiscal REAL).
               --cert CAMINHO --senha SENHA      Ou via env NFSE_CERT_PATH / NFSE_CERT_PASSWORD.
               --json                            Saida JSON estavel (para agentes).
@@ -272,6 +299,10 @@ public final class Cli {
 
         Ambiente ambiente() {
             return NfseRunner.ambiente(values.get("ambiente"));
+        }
+
+        Leiaute leiaute() {
+            return NfseRunner.leiaute(values.get("leiaute"));
         }
     }
 }

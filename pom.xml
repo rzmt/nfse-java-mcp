@@ -3,14 +3,14 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>io.github.rafael-matos-dev</groupId>
-    <artifactId>nfse-java-mcp</artifactId>
-    <version>0.4.5</version>
+    <groupId>io.github.rzmt</groupId>
+    <artifactId>emissor-nfse-br-parent</artifactId>
+    <version>0.5.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <name>nfse-java-mcp</name>
-    <description>SDK Java e servidor MCP para emissao de NFS-e Nacional.</description>
-    <url>https://github.com/rafael-matos-dev/nfse-java-mcp</url>
+    <name>emissor-nfse-br-parent</name>
+    <description>Emissor de NFS-e Nacional em Java: SDK sem dependencias de runtime e CLI.</description>
+    <url>https://github.com/rzmt/emissor-nfse-br</url>
 
     <licenses>
         <license>
@@ -21,23 +21,21 @@
 
     <developers>
         <developer>
-            <id>rafael-matos-dev</id>
+            <id>rzmt</id>
             <name>Rafael Matos</name>
-            <url>https://github.com/rafael-matos-dev</url>
+            <url>https://github.com/rzmt</url>
         </developer>
     </developers>
 
     <scm>
-        <connection>scm:git:https://github.com/rafael-matos-dev/nfse-java-mcp.git</connection>
-        <developerConnection>scm:git:git@github.com:rafael-matos-dev/nfse-java-mcp.git</developerConnection>
-        <url>https://github.com/rafael-matos-dev/nfse-java-mcp</url>
+        <connection>scm:git:https://github.com/rzmt/emissor-nfse-br.git</connection>
+        <developerConnection>scm:git:git@github.com:rzmt/emissor-nfse-br.git</developerConnection>
+        <url>https://github.com/rzmt/emissor-nfse-br</url>
     </scm>
 
     <modules>
         <module>nfse-sdk</module>
-        <module>nfse-danfse</module>
         <module>nfse-cli</module>
-        <module>nfse-mcp</module>
     </modules>
 
     <properties>
@@ -46,17 +44,13 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <junit.jupiter.version>5.12.2</junit.jupiter.version>
         <jackson.version>2.18.2</jackson.version>
-        <mcp.version>1.0.2</mcp.version>
         <bouncycastle.version>1.78.1</bouncycastle.version>
-        <openhtmltopdf.version>1.0.10</openhtmltopdf.version>
-        <zxing.version>3.5.4</zxing.version>
+        <xml-danfse-br.version>0.9.0</xml-danfse-br.version>
+        <pdfbox.version>2.0.36</pdfbox.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
-            <!-- Jackson 2 NAO e gerenciado aqui de proposito: o modulo nfse-mcp usa o Jackson 3 do
-                 MCP SDK, e um jackson-bom 2.x no parent forcaria as jackson-annotations 2.x sobre as
-                 3.x, quebrando o servidor. O Jackson 2 fica isolado no nfse-cli. -->
             <dependency>
                 <groupId>org.junit</groupId>
                 <artifactId>junit-bom</artifactId>
@@ -65,31 +59,21 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>io.modelcontextprotocol.sdk</groupId>
-                <artifactId>mcp</artifactId>
-                <version>${mcp.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.rafael-matos-dev</groupId>
-                <artifactId>nfse-sdk</artifactId>
+                <groupId>io.github.rzmt</groupId>
+                <artifactId>emissor-nfse-br</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <!-- DANFSe (XML da NFS-e -> PDF). So a CLI usa; o SDK continua sem dependencias de runtime. -->
             <dependency>
-                <groupId>io.github.rafael-matos-dev</groupId>
-                <artifactId>nfse-danfse</artifactId>
-                <version>${project.version}</version>
+                <groupId>io.github.rzmt</groupId>
+                <artifactId>xml-danfse-br</artifactId>
+                <version>${xml-danfse-br.version}</version>
             </dependency>
-            <!-- HTML/CSS -> PDF (LGPL 2.1, dependencia de runtime). PDFBox e Apache-2.0. -->
+            <!-- Mesma versao que o xml-danfse-br fixa: o openhtmltopdf 1.0.10 traria o PDFBox 2.0.24. -->
             <dependency>
-                <groupId>com.openhtmltopdf</groupId>
-                <artifactId>openhtmltopdf-pdfbox</artifactId>
-                <version>${openhtmltopdf.version}</version>
-            </dependency>
-            <!-- QR Code (Apache-2.0). -->
-            <dependency>
-                <groupId>com.google.zxing</groupId>
-                <artifactId>core</artifactId>
-                <version>${zxing.version}</version>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -179,11 +163,10 @@
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>true</autoPublish>
                             <waitUntil>published</waitUntil>
-                            <!-- So o nfse-sdk vai para o Maven Central. cli e mcp sao apps (fat jars),
-                                 excluidos do bundle agregado pelo artifactId. -->
+                            <!-- So o SDK (e este POM pai) vai para o Maven Central. A CLI e uma
+                                 aplicacao (fat jar) e fica fora do bundle, pelo artifactId. -->
                             <excludeArtifacts>
-                                <excludeArtifact>nfse-cli</excludeArtifact>
-                                <excludeArtifact>nfse-mcp</excludeArtifact>
+                                <excludeArtifact>emissor-nfse-br-cli</excludeArtifact>
                             </excludeArtifacts>
                         </configuration>
                     </plugin>

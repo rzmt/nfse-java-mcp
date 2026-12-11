@@ -1,5 +1,8 @@
-package br.com.nfse.sdk.xml.dps;
+package br.com.emissornfse.xml.dps;
 
+import br.com.emissornfse.Documentos;
+import br.com.emissornfse.Leiaute;
+import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
@@ -12,13 +15,20 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
-import java.io.StringWriter;
 
+/**
+ * Gera o XML da DPS na ordem que o esquema oficial exige. O leiaute sai do atributo {@code versao}
+ * da {@link Dps}: no 1.02 a DPS leva {@code finNFSe}, {@code indDest} e, se informado, o grupo IBSCBS.
+ */
 public final class DpsXmlBuilder {
     private static final String NAMESPACE = "http://www.sped.fazenda.gov.br/nfse";
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
     // dhEmi sempre no fuso oficial (America/Sao_Paulo), independente do fuso do servidor.
     private static final ZoneId ZONA_BR = ZoneId.of("America/Sao_Paulo");
+    /** {@code finNFSe}: 0 = NFS-e regular, unico valor que o leiaute 1.02 aceita. */
+    private static final String FINALIDADE_REGULAR = "0";
+    /** {@code indDest}: 0 = o destinatario do servico e o proprio tomador. */
+    private static final String DESTINATARIO_E_O_TOMADOR = "0";
 
     /** Formata um instante no fuso oficial (America/Sao_Paulo), p/ dhEmi e dhEvento. */
     public static String formatarDataHora(OffsetDateTime dataHora) {
@@ -26,6 +36,8 @@ public final class DpsXmlBuilder {
     }
 
     public String build(Dps dps) {
+        Leiaute leiaute = dps.leiaute();
+        validar(dps.infDps(), leiaute);
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
@@ -37,7 +49,7 @@ public final class DpsXmlBuilder {
 
             Element infDps = element(root, "infDPS");
             infDps.setAttribute("Id", dps.infDps().id());
-            buildInfDps(infDps, dps.infDps());
+            buildInfDps(infDps, dps.infDps(), leiaute);
 
             return toXml(document);
         } catch (Exception exception) {
@@ -45,7 +57,26 @@ public final class DpsXmlBuilder {
         }
     }
 
-    private void buildInfDps(Element parent, Dps.InfDps data) {
+    // Regras que o esquema so acusaria com uma mensagem generica; aqui a causa fica explicita.
+    private static void validar(Dps.InfDps data, Leiaute leiaute) {
+        if (data.ibsCbs() != null && leiaute != Leiaute.V1_02) {
+            throw new DpsXmlException(
+                "O grupo IBSCBS so e gerado no leiaute 1.02: informe versao=\"1.02\" na DPS.");
+        }
+        if (!leiaute.aceitaCnpjAlfanumerico()) {
+            recusarCnpjAlfanumerico(data.prestador() == null ? null : data.prestador().cnpj(), "prestador");
+            recusarCnpjAlfanumerico(data.tomador() == null ? null : data.tomador().cnpj(), "tomador");
+        }
+    }
+
+    private static void recusarCnpjAlfanumerico(String cnpj, String papel) {
+        if (cnpj != null && Documentos.ehCnpjAlfanumerico(Documentos.normalizar(cnpj))) {
+            throw new DpsXmlException("CNPJ alfanumerico do " + papel
+                + " so e aceito no leiaute 1.02: informe versao=\"1.02\" na DPS.");
+        }
+    }
+
+    private void buildInfDps(Element parent, Dps.InfDps data, Leiaute leiaute) {
         append(parent, "tpAmb", data.tipoAmbiente());
         append(parent, "dhEmi", formatarDataHora(data.dataHoraEmissao()));
         append(parent, "verAplic", data.versaoAplicativo());
@@ -53,11 +84,29 @@ public final class DpsXmlBuilder {
         append(parent, "nDPS", data.numero());
         append(parent, "dCompet", data.dataCompetencia());
         append(parent, "tpEmit", data.tipoEmitente());
+        if (leiaute == Leiaute.V1_02) {
+            append(parent, "finNFSe", FINALIDADE_REGULAR);
+        }
         append(parent, "cLocEmi", data.codigoLocalEmissao());
+        buildSubstituicao(parent, data.substituicao());
         buildPrestador(parent, data.prestador());
         buildTomador(parent, data.tomador());
-        buildServico(parent, data.servico());
+        if (leiaute == Leiaute.V1_02) {
+            append(parent, "indDest", DESTINATARIO_E_O_TOMADOR);
+        }
+        buildServico(parent, data.servico(), leiaute);
         buildValores(parent, data.valores());
+        buildIbsCbs(parent, data.ibsCbs());
+    }
+
+    private void buildSubstituicao(Element parent, Dps.Substituicao data) {
+        if (data == null) {
+            return;
+        }
+        Element substituicao = element(parent, "subst");
+        append(substituicao, "chSubstda", data.chaveSubstituida());
+        append(substituicao, "cMotivo", data.codigoMotivo());
+        append(substituicao, "xMotivo", data.descricaoMotivo());
     }
 
     private void buildPrestador(Element parent, Dps.Prestador data) {
@@ -76,7 +125,11 @@ public final class DpsXmlBuilder {
         }
     }
 
+    // O tomador e opcional no esquema (toma 0-1): sem tomador, o grupo nao e gerado.
     private void buildTomador(Element parent, Dps.Tomador data) {
+        if (data == null) {
+            return;
+        }
         Element tomador = element(parent, "toma");
         append(tomador, "CNPJ", data.cnpj());
         append(tomador, "CPF", data.cpf());
@@ -101,15 +154,21 @@ public final class DpsXmlBuilder {
         append(endereco, "xBairro", data.bairro());
     }
 
-    private void buildServico(Element parent, Dps.Servico data) {
+    private void buildServico(Element parent, Dps.Servico data, Leiaute leiaute) {
         Element servico = element(parent, "serv");
         Element local = element(servico, "locPrest");
         append(local, "cLocPrestacao", data.codigoLocalPrestacao());
         Element codigoServico = element(servico, "cServ");
         append(codigoServico, "cTribNac", data.codigoTributacaoNacional());
         append(codigoServico, "cTribMun", data.codigoTributacaoMunicipal());
-        append(codigoServico, "xDescServ", data.descricao());
-        append(codigoServico, "cNBS", data.codigoNbs());
+        // O leiaute 1.02 trocou a ordem: o cNBS passou para antes da descricao do servico.
+        if (leiaute == Leiaute.V1_02) {
+            append(codigoServico, "cNBS", data.codigoNbs());
+            append(codigoServico, "xDescServ", data.descricao());
+        } else {
+            append(codigoServico, "xDescServ", data.descricao());
+            append(codigoServico, "cNBS", data.codigoNbs());
+        }
     }
 
     private void buildValores(Element parent, Dps.Valores data) {
@@ -122,6 +181,8 @@ public final class DpsXmlBuilder {
         append(tribMun, "tribISSQN", data.tributacao().tributacaoIssqn());
         append(tribMun, "tpRetISSQN", data.tributacao().tipoRetencaoIssqn());
 
+        buildTributacaoFederal(trib, data.tributacao().federal());
+
         if (
             data.tributacao().indicadorTotalTributos() != null
                 || data.tributacao().percentualTotalTributosSimplesNacional() != null
@@ -130,6 +191,45 @@ public final class DpsXmlBuilder {
             append(totalTributos, "indTotTrib", data.tributacao().indicadorTotalTributos());
             append(totalTributos, "pTotTribSN", percentage(data.tributacao().percentualTotalTributosSimplesNacional()));
         }
+    }
+
+    private void buildTributacaoFederal(Element trib, Dps.TributacaoFederal data) {
+        if (data == null) {
+            return;
+        }
+        boolean vazio = data.pisCofins() == null && data.valorRetidoCp() == null
+            && data.valorRetidoIrrf() == null && data.valorRetidoCsll() == null;
+        if (vazio) {
+            return;
+        }
+        Element federal = element(trib, "tribFed");
+        Dps.PisCofins pisCofins = data.pisCofins();
+        if (pisCofins != null) {
+            Element grupo = element(federal, "piscofins");
+            append(grupo, "CST", pisCofins.cst());
+            append(grupo, "vBCPisCofins", money(pisCofins.baseCalculo()));
+            append(grupo, "pAliqPis", percentage(pisCofins.aliquotaPis()));
+            append(grupo, "pAliqCofins", percentage(pisCofins.aliquotaCofins()));
+            append(grupo, "vPis", money(pisCofins.valorPis()));
+            append(grupo, "vCofins", money(pisCofins.valorCofins()));
+            append(grupo, "tpRetPisCofins", pisCofins.tipoRetencao());
+        }
+        append(federal, "vRetCP", money(data.valorRetidoCp()));
+        append(federal, "vRetIRRF", money(data.valorRetidoIrrf()));
+        append(federal, "vRetCSLL", money(data.valorRetidoCsll()));
+    }
+
+    private void buildIbsCbs(Element parent, Dps.IbsCbs data) {
+        if (data == null) {
+            return;
+        }
+        Element ibsCbs = element(parent, "IBSCBS");
+        append(ibsCbs, "indFinal", data.indicadorConsumoFinal());
+        append(ibsCbs, "cIndOp", data.codigoIndicadorOperacao());
+        Element valores = element(ibsCbs, "valores");
+        Element trib = element(valores, "trib");
+        append(trib, "CST", data.cst());
+        append(trib, "cClassTrib", data.codigoClassificacaoTributaria());
     }
 
     private static Element element(Element parent, String name) {
@@ -149,6 +249,9 @@ public final class DpsXmlBuilder {
     }
 
     private static String money(BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
         return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 

@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.xml.dps;
+package br.com.emissornfse.xml.dps;
 
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
@@ -44,10 +44,12 @@ public final class DpsXmlReader {
                 dateOrNull(text(infDps, "dCompet")),
                 intOrDefault(text(infDps, "tpEmit"), 1),
                 text(infDps, "cLocEmi"),
+                substituicao(firstByLocalName(infDps, "subst")),
                 prestador(firstByLocalName(infDps, "prest")),
                 tomador(firstByLocalName(infDps, "toma")),
                 servico(firstByLocalName(infDps, "serv")),
-                valores(firstByLocalName(infDps, "valores"))
+                valores(firstByLocalName(infDps, "valores")),
+                ibsCbs(firstByLocalName(infDps, "IBSCBS"))
             );
             return new Dps(versao, inf);
         } catch (DpsXmlException exception) {
@@ -55,6 +57,25 @@ public final class DpsXmlReader {
         } catch (Exception exception) {
             throw new DpsXmlException("Nao foi possivel ler o XML de exemplo da DPS.", exception);
         }
+    }
+
+    private static Dps.Substituicao substituicao(Element subst) {
+        if (subst == null) {
+            return null;
+        }
+        return new Dps.Substituicao(text(subst, "chSubstda"), text(subst, "cMotivo"), text(subst, "xMotivo"));
+    }
+
+    private static Dps.IbsCbs ibsCbs(Element ibsCbs) {
+        if (ibsCbs == null) {
+            return null;
+        }
+        return new Dps.IbsCbs(
+            integerOrNull(text(ibsCbs, "indFinal")),
+            text(ibsCbs, "cIndOp"),
+            text(ibsCbs, "CST"),
+            text(ibsCbs, "cClassTrib")
+        );
     }
 
     private static Dps.Prestador prestador(Element prest) {
@@ -124,9 +145,32 @@ public final class DpsXmlReader {
             integerOrNull(text(valores, "tribISSQN")),
             integerOrNull(text(valores, "tpRetISSQN")),
             integerOrNull(text(valores, "indTotTrib")),
-            decimalOrNull(text(valores, "pTotTribSN"))
+            decimalOrNull(text(valores, "pTotTribSN")),
+            tributacaoFederal(firstByLocalName(valores, "tribFed"))
         );
         return new Dps.Valores(decimalOrNull(text(valores, "vServ")), tributacao);
+    }
+
+    private static Dps.TributacaoFederal tributacaoFederal(Element tribFed) {
+        if (tribFed == null) {
+            return null;
+        }
+        Element grupo = firstByLocalName(tribFed, "piscofins");
+        Dps.PisCofins pisCofins = grupo == null ? null : new Dps.PisCofins(
+            text(grupo, "CST"),
+            decimalOrNull(text(grupo, "vBCPisCofins")),
+            decimalOrNull(text(grupo, "pAliqPis")),
+            decimalOrNull(text(grupo, "pAliqCofins")),
+            decimalOrNull(text(grupo, "vPis")),
+            decimalOrNull(text(grupo, "vCofins")),
+            integerOrNull(text(grupo, "tpRetPisCofins"))
+        );
+        return new Dps.TributacaoFederal(
+            pisCofins,
+            decimalOrNull(text(tribFed, "vRetCP")),
+            decimalOrNull(text(tribFed, "vRetIRRF")),
+            decimalOrNull(text(tribFed, "vRetCSLL"))
+        );
     }
 
     private static String versaoDaDps(Element infDps) {

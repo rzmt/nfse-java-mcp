@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.xml.dps;
+package br.com.emissornfse.xml.dps;
 
 public class DpsXmlException extends RuntimeException {
 

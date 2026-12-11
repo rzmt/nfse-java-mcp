@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.http;
+package br.com.emissornfse.http;
 
 public class NfseHttpException extends RuntimeException {
 

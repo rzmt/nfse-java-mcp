@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.service;
+package br.com.emissornfse.service;
 
 public class ContribuinteServiceException extends RuntimeException {
 

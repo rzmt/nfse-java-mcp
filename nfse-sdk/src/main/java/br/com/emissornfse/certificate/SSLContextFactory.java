@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.certificate;
+package br.com.emissornfse.certificate;
 
 import java.security.KeyStore;
 import java.security.Principal;

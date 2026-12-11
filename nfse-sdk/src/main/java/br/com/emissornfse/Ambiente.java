@@ -1,4 +1,4 @@
-package br.com.nfse.sdk;
+package br.com.emissornfse;
 
 public enum Ambiente {
     PRODUCAO,

@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.xml.evento;
+package br.com.emissornfse.xml.evento;
 
 public class PedidoRegistroEventoXmlException extends RuntimeException {
 

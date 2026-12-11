@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.service;
+package br.com.emissornfse.service;
 
 public class DanfseServiceException extends RuntimeException {
 

@@ -1,6 +1,8 @@
-package br.com.nfse.sdk.xml.evento;
+package br.com.emissornfse.xml.evento;
 
-import br.com.nfse.sdk.xml.dps.DpsXmlBuilder;
+import br.com.emissornfse.Documentos;
+import br.com.emissornfse.Leiaute;
+import br.com.emissornfse.xml.dps.DpsXmlBuilder;
 import java.io.StringWriter;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.OutputKeys;
@@ -12,16 +14,23 @@ import org.w3c.dom.Element;
 
 public final class PedidoRegistroEventoXmlBuilder {
     private static final String NAMESPACE = "http://www.sped.fazenda.gov.br/nfse";
-    private static final String VERSAO_EVENTO = "1.00";
-
+    /** Pedido de cancelamento no leiaute 1.01. */
     public String buildCancelamento(int tipoAmbiente, CancelamentoNfse cancelamento) {
+        return buildCancelamento(tipoAmbiente, Leiaute.V1_01, cancelamento);
+    }
+
+    public String buildCancelamento(int tipoAmbiente, Leiaute leiaute, CancelamentoNfse cancelamento) {
+        if (!leiaute.aceitaCnpjAlfanumerico() && Documentos.ehCnpjAlfanumerico(cancelamento.cpfCnpjAutor())) {
+            throw new PedidoRegistroEventoXmlException(
+                "CNPJ alfanumerico do autor so e aceito no leiaute 1.02.", null);
+        }
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
             Document document = factory.newDocumentBuilder().newDocument();
 
             Element root = document.createElementNS(NAMESPACE, "pedRegEvento");
-            root.setAttribute("versao", VERSAO_EVENTO);
+            root.setAttribute("versao", versao(leiaute));
             document.appendChild(root);
 
             Element infPedReg = element(root, "infPedReg");
@@ -45,6 +54,11 @@ public final class PedidoRegistroEventoXmlBuilder {
         } catch (Exception exception) {
             throw new PedidoRegistroEventoXmlException("Nao foi possivel gerar XML de evento.", exception);
         }
+    }
+
+    // O leiaute 1.01 aceita "1.00" e "1.01"; a SDK sempre enviou "1.00" e assim continua.
+    private static String versao(Leiaute leiaute) {
+        return leiaute == Leiaute.V1_02 ? "1.02" : "1.00";
     }
 
     private static Element element(Element parent, String name) {

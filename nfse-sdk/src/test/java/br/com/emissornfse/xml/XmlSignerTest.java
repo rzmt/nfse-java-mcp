@@ -1,10 +1,10 @@
-package br.com.nfse.sdk.xml;
+package br.com.emissornfse.xml;
 
-import br.com.nfse.sdk.certificate.CertificadoA1;
-import br.com.nfse.sdk.certificate.TestPkcs12Factory;
-import br.com.nfse.sdk.xml.dps.Dps;
-import br.com.nfse.sdk.xml.dps.DpsIdGenerator;
-import br.com.nfse.sdk.xml.dps.DpsXmlBuilder;
+import br.com.emissornfse.certificate.CertificadoA1;
+import br.com.emissornfse.certificate.TestPkcs12Factory;
+import br.com.emissornfse.xml.dps.Dps;
+import br.com.emissornfse.xml.dps.DpsIdGenerator;
+import br.com.emissornfse.xml.dps.DpsXmlBuilder;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;

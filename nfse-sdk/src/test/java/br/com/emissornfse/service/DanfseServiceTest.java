@@ -1,9 +1,9 @@
-package br.com.nfse.sdk.service;
+package br.com.emissornfse.service;
 
-import br.com.nfse.sdk.Ambiente;
-import br.com.nfse.sdk.NfseContext;
-import br.com.nfse.sdk.http.EndpointResolver;
-import br.com.nfse.sdk.http.NfseBinaryResponse;
+import br.com.emissornfse.Ambiente;
+import br.com.emissornfse.NfseContext;
+import br.com.emissornfse.http.EndpointResolver;
+import br.com.emissornfse.http.NfseBinaryResponse;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.net.URI;

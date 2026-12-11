@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.xml.dps;
+package br.com.emissornfse.xml.dps;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -44,7 +44,7 @@ class DpsReemissaoTest {
         assertEquals(0, re.infDps().valores().valorServico().compareTo(new BigDecimal("100.00")));
         assertEquals("12345678000199", re.infDps().prestador().cnpj());
         // verAplic e marcado como este kit
-        assertEquals("nfse-java-mcp", re.infDps().versaoAplicativo());
+        assertEquals("emissor-nfse-br", re.infDps().versaoAplicativo());
     }
 
     @Test

@@ -1,7 +1,7 @@
-package br.com.nfse.sdk.http;
+package br.com.emissornfse.http;
 
-import br.com.nfse.sdk.NfseContext;
-import br.com.nfse.sdk.certificate.SSLContextFactory;
+import br.com.emissornfse.NfseContext;
+import br.com.emissornfse.certificate.SSLContextFactory;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -11,8 +11,6 @@ import java.util.Map;
 import java.util.Objects;
 
 public final class NfseHttpClient {
-    private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(30);
-
     private final HttpClient httpClient;
     private final Duration requestTimeout;
 
@@ -25,7 +23,7 @@ public final class NfseHttpClient {
         Objects.requireNonNull(context, "context is required");
 
         HttpClient.Builder builder = HttpClient.newBuilder()
-            .connectTimeout(DEFAULT_TIMEOUT)
+            .connectTimeout(context.tempoLimite())
             .version(HttpClient.Version.HTTP_1_1)
             .followRedirects(HttpClient.Redirect.NEVER);
 
@@ -33,7 +31,7 @@ public final class NfseHttpClient {
             .map(SSLContextFactory::create)
             .ifPresent(builder::sslContext);
 
-        return new NfseHttpClient(builder.build(), DEFAULT_TIMEOUT);
+        return new NfseHttpClient(builder.build(), context.tempoLimite());
     }
 
     static NfseHttpClient withHttpClient(HttpClient httpClient, Duration requestTimeout) {

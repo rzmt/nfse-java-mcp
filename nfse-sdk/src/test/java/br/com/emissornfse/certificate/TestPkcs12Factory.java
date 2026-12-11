@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.certificate;
+package br.com.emissornfse.certificate;
 
 import java.io.OutputStream;
 import java.math.BigInteger;
@@ -44,13 +44,27 @@ public final class TestPkcs12Factory {
 
     public static void create(Path path, char[] password, String alias, String cnpj,
                               Date notBefore, Date notAfter) throws Exception {
+        createComTitular(path, password, alias, "CN=NFSE TESTE " + cnpj + ",O=NFSE Nacional Kit,C=BR",
+            notBefore, notAfter);
+    }
+
+    /** Cria um PKCS12 valido por um ano com o titular (DN) informado, como nos certificados ICP-Brasil. */
+    public static void createComTitular(Path path, char[] password, String alias, String titular) throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        createComTitular(path, password, alias, titular,
+            Date.from(now.minus(1, ChronoUnit.DAYS)),
+            Date.from(now.plus(365, ChronoUnit.DAYS)));
+    }
+
+    public static void createComTitular(Path path, char[] password, String alias, String titular,
+                                        Date notBefore, Date notAfter) throws Exception {
         ensureBouncyCastleProvider();
 
         KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
         keyPairGenerator.initialize(2048, new SecureRandom());
         KeyPair keyPair = keyPairGenerator.generateKeyPair();
 
-        X500Name subject = new X500Name("CN=NFSE TESTE " + cnpj + ",O=NFSE Nacional Kit,C=BR");
+        X500Name subject = new X500Name(titular);
         BigInteger serial = new BigInteger(160, new SecureRandom()).abs();
 
         X509v3CertificateBuilder certificateBuilder = new JcaX509v3CertificateBuilder(

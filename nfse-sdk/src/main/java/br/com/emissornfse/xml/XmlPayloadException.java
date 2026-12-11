@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.xml;
+package br.com.emissornfse.xml;
 
 public class XmlPayloadException extends RuntimeException {
 

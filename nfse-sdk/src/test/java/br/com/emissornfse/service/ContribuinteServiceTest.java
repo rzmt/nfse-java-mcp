@@ -1,15 +1,15 @@
-package br.com.nfse.sdk.service;
+package br.com.emissornfse.service;
 
-import br.com.nfse.sdk.Ambiente;
-import br.com.nfse.sdk.NfseContext;
-import br.com.nfse.sdk.certificate.CertificadoA1;
-import br.com.nfse.sdk.certificate.TestPkcs12Factory;
-import br.com.nfse.sdk.http.EndpointResolver;
-import br.com.nfse.sdk.http.NfseHttpResponse;
-import br.com.nfse.sdk.xml.XmlPayloadCodec;
-import br.com.nfse.sdk.xml.dps.Dps;
-import br.com.nfse.sdk.xml.dps.DpsIdGenerator;
-import br.com.nfse.sdk.xml.evento.CancelamentoNfse;
+import br.com.emissornfse.Ambiente;
+import br.com.emissornfse.NfseContext;
+import br.com.emissornfse.certificate.CertificadoA1;
+import br.com.emissornfse.certificate.TestPkcs12Factory;
+import br.com.emissornfse.http.EndpointResolver;
+import br.com.emissornfse.http.NfseHttpResponse;
+import br.com.emissornfse.xml.XmlPayloadCodec;
+import br.com.emissornfse.xml.dps.Dps;
+import br.com.emissornfse.xml.dps.DpsIdGenerator;
+import br.com.emissornfse.xml.evento.CancelamentoNfse;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayInputStream;
@@ -93,14 +93,14 @@ class ContribuinteServiceTest {
         startServer(exchange -> {
             assertEquals("POST", exchange.getRequestMethod());
             assertEquals(
-                "/SefinNacional/nfse/NFSE123/eventos",
+                "/SefinNacional/nfse/31298062211222333000181000000000004226039876543210/eventos",
                 exchange.getRequestURI().getPath()
             );
 
             String payload = extractJsonValue(requestBody(exchange), "pedidoRegistroEventoXmlGZipB64");
             String signedXml = XmlPayloadCodec.ungzipBase64(payload);
             // jan/2026: nPedRegEvento removido do Id (TSIdPedRegEvt: PRE[0-9]{56}) — sem o sufixo "001".
-            assertTrue(signedXml.contains("<infPedReg Id=\"PRENFSE123101101\">"));
+            assertTrue(signedXml.contains("<infPedReg Id=\"PRE31298062211222333000181000000000004226039876543210101101\">"));
             assertTrue(signedXml.contains("<tpAmb>2</tpAmb>"));
             assertTrue(signedXml.contains("<CNPJAutor>12345678000195</CNPJAutor>"));
             assertTrue(signedXml.contains("<e101101><xDesc>Cancelamento de NFS-e</xDesc>"));
@@ -260,7 +260,7 @@ class ContribuinteServiceTest {
 
     private static CancelamentoNfse cancelamento() {
         return new CancelamentoNfse(
-            "NFSE123",
+            "31298062211222333000181000000000004226039876543210",
             "12.345.678/0001-95",
             OffsetDateTime.parse("2026-06-09T13:10:00-03:00"),
             1,

@@ -1,0 +1,34 @@
+{
+  "versaoDps": "1.02",
+  "codigoMunicipio": "3118601",
+  "serie": "1",
+  "numero": 3,
+  "dataCompetencia": "2026-12-10",
+  "valorServico": 89.90,
+  "prestador": {
+    "cnpj": "11222333000181",
+    "opcaoSimplesNacional": 3,
+    "regimeApuracaoSimplesNacional": 1,
+    "regimeEspecialTributacao": 0
+  },
+  "tomador": {
+    "cpf": "11144477735",
+    "nome": "FULANO DE TAL"
+  },
+  "servico": {
+    "codigoTributacaoNacional": "150307",
+    "descricao": "Recarga de veiculo eletrico",
+    "codigoNbs": "1.1101.90.00"
+  },
+  "tributacao": {
+    "tributacaoIssqn": 1,
+    "tipoRetencaoIssqn": 1,
+    "percentualTotalTributosSimplesNacional": 6.00
+  },
+  "ibsCbs": {
+    "indicadorConsumoFinal": 1,
+    "codigoIndicadorOperacao": "050101",
+    "cst": "000",
+    "codigoClassificacaoTributaria": "000001"
+  }
+}

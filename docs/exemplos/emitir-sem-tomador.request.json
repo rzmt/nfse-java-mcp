@@ -1,0 +1,22 @@
+{
+  "codigoMunicipio": "3118601",
+  "serie": "1",
+  "numero": 2,
+  "dataCompetencia": "2026-01-15",
+  "valorServico": 89.90,
+  "prestador": {
+    "cnpj": "11222333000181",
+    "opcaoSimplesNacional": 3,
+    "regimeApuracaoSimplesNacional": 1,
+    "regimeEspecialTributacao": 0
+  },
+  "servico": {
+    "codigoTributacaoNacional": "150307",
+    "descricao": "Recarga de veiculo eletrico"
+  },
+  "tributacao": {
+    "tributacaoIssqn": 1,
+    "tipoRetencaoIssqn": 1,
+    "percentualTotalTributosSimplesNacional": 6.00
+  }
+}

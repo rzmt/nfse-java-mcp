@@ -1,6 +1,6 @@
-package br.com.nfse.sdk.http;
+package br.com.emissornfse.http;
 
-import br.com.nfse.sdk.NfseContext;
+import br.com.emissornfse.NfseContext;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;

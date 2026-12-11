@@ -1,8 +1,18 @@
-package br.com.nfse.sdk.xml.evento;
+package br.com.emissornfse.xml.evento;
 
+import br.com.emissornfse.Documentos;
 import java.time.OffsetDateTime;
+import java.util.Locale;
 import java.util.Objects;
 
+/**
+ * Pedido de cancelamento de NFS-e (evento 101101).
+ *
+ * @param chaveAcesso chave da NFS-e a cancelar (50 posicoes)
+ * @param cpfCnpjAutor documento de quem pede o cancelamento, com ou sem mascara
+ * @param codigoMotivo 1 erro na emissao; 2 servico nao prestado; 9 outros
+ * @param descricaoMotivo justificativa de 15 a 255 caracteres
+ */
 public record CancelamentoNfse(
     String chaveAcesso,
     String cpfCnpjAutor,
@@ -23,11 +33,16 @@ public record CancelamentoNfse(
         Objects.requireNonNull(descricaoMotivo, "descricaoMotivo is required");
         Objects.requireNonNull(versaoAplicativo, "versaoAplicativo is required");
 
-        if (chaveAcesso.isBlank()) {
+        chaveAcesso = chaveAcesso.trim().toUpperCase(Locale.ROOT);
+        if (chaveAcesso.isEmpty()) {
             throw new IllegalArgumentException("Chave de acesso da NFS-e e obrigatoria.");
         }
-        String documento = onlyDigits(cpfCnpjAutor);
-        if (documento.length() != 11 && documento.length() != 14) {
+        if (!chaveAcesso.matches("[0-9A-Z]{50}")) {
+            throw new IllegalArgumentException(
+                "Chave de acesso da NFS-e deve ter 50 posicoes (recebido: " + chaveAcesso.length() + ").");
+        }
+        String documento = Documentos.normalizar(cpfCnpjAutor);
+        if (!Documentos.ehCpf(documento) && !Documentos.ehCnpj(documento)) {
             throw new IllegalArgumentException("CPF/CNPJ do autor deve ter 11 ou 14 digitos.");
         }
         cpfCnpjAutor = documento;
@@ -37,8 +52,14 @@ public record CancelamentoNfse(
         if (codigoMotivo.isBlank()) {
             throw new IllegalArgumentException("Codigo do motivo de cancelamento e obrigatorio.");
         }
-        if (descricaoMotivo.isBlank()) {
+        descricaoMotivo = descricaoMotivo.trim();
+        if (descricaoMotivo.isEmpty()) {
             throw new IllegalArgumentException("Descricao do motivo de cancelamento e obrigatoria.");
+        }
+        if (descricaoMotivo.length() < 15 || descricaoMotivo.length() > 255) {
+            throw new IllegalArgumentException(
+                "Descricao do motivo de cancelamento deve ter de 15 a 255 caracteres (recebido: "
+                    + descricaoMotivo.length() + ").");
         }
         if (versaoAplicativo.isBlank()) {
             throw new IllegalArgumentException("Versao do aplicativo e obrigatoria.");
@@ -47,18 +68,14 @@ public record CancelamentoNfse(
 
     public String idPedidoRegistroEvento() {
         // A partir de jan/2026 o nPedRegEvento foi REMOVIDO do Id do pedido de evento.
-        // TSIdPedRegEvt agora exige pattern "PRE[0-9]{56}" (maxLength 59): "PRE" + chave de
-        // acesso (50) + tipo do evento (6). Anexar o numeroPedido gerava 62 chars e era rejeitado
-        // pela SEFIN com E1235 (falha no esquema XML). numeroPedido permanece no record por
-        // compatibilidade de API, mas nao compoe mais o Id.
+        // TSIdPedRegEvt e "PRE" + chave de acesso (50) + tipo do evento (6), com maxLength 59.
+        // Anexar o numeroPedido gerava 62 chars e era rejeitado pela SEFIN com E1235 (falha no
+        // esquema XML). numeroPedido permanece no record por compatibilidade de API, mas nao
+        // compoe mais o Id.
         return "PRE" + chaveAcesso + TIPO_EVENTO;
     }
 
     public boolean autorPessoaJuridica() {
         return cpfCnpjAutor.length() == 14;
-    }
-
-    private static String onlyDigits(String value) {
-        return value.replaceAll("\\D", "");
     }
 }

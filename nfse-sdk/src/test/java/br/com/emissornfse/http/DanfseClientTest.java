@@ -1,4 +1,4 @@
-package br.com.nfse.sdk.http;
+package br.com.emissornfse.http;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
