@@ -25,3 +25,6 @@ nfse-success-xml/
 *.iml
 .DS_Store
 *.log
+
+# Lotes de emissão e PDFs locais (dados de clientes): nunca versionar
+tmp/
