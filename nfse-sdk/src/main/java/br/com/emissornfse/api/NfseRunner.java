@@ -5,6 +5,7 @@ import br.com.emissornfse.Leiaute;
 import br.com.emissornfse.Nfse;
 import br.com.emissornfse.NfseContext;
 import br.com.emissornfse.certificate.CertificadoA1;
+import br.com.emissornfse.http.EndpointResolver;
 import br.com.emissornfse.http.NfseBinaryResponse;
 import br.com.emissornfse.http.NfseHttpResponse;
 import br.com.emissornfse.service.Rejeicao;
@@ -14,6 +15,7 @@ import br.com.emissornfse.xml.dps.Dps;
 import br.com.emissornfse.xml.dps.DpsReemissao;
 import br.com.emissornfse.xml.dps.DpsXmlReader;
 import br.com.emissornfse.xml.evento.CancelamentoNfse;
+import java.net.URI;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -249,7 +251,29 @@ public final class NfseRunner {
     }
 
     private static Nfse nfse(Ambiente ambiente, Leiaute leiaute, CertificadoA1 cert) {
-        return new Nfse(NfseContext.builder().ambiente(ambiente).leiaute(leiaute).certificado(cert).build());
+        return new Nfse(NfseContext.builder()
+            .ambiente(ambiente)
+            .leiaute(leiaute)
+            .certificado(cert)
+            .endpointResolver(enderecos(ambiente, leiaute))
+            .build());
+    }
+
+    /**
+     * Enderecos padrao, salvo se a propriedade de sistema {@code nfse.sefin.url} ou a variavel de
+     * ambiente {@code NFSE_SEFIN_URL} indicar outra URL base da Sefin para o ambiente e o leiaute
+     * em uso (por exemplo, para testar um endereco novo antes de ele virar padrao).
+     */
+    static EndpointResolver enderecos(Ambiente ambiente, Leiaute leiaute) {
+        String url = System.getProperty("nfse.sefin.url");
+        if (url == null || url.isBlank()) {
+            url = System.getenv("NFSE_SEFIN_URL");
+        }
+        EndpointResolver padrao = EndpointResolver.defaultResolver();
+        if (url == null || url.isBlank()) {
+            return padrao;
+        }
+        return padrao.comSefin(ambiente, leiaute, URI.create(url.trim()));
     }
 
     private static String ambienteLabel(Ambiente ambiente) {

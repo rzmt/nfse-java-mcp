@@ -55,7 +55,7 @@ Primeira versão como **emissor-nfse-br** (antes `nfse-java-mcp`). Sai como `0.5
   `EndpointResolver.comSefin(ambiente, leiaute, uri)`.
 - O `codigoNbs` aceita pontos (`1.1101.90.00`) e vai para a DPS só com os dígitos.
 - CLI: opção `--leiaute`, comandos `retomar` (retoma uma emissão pendente sem duplicar) e
-  `consultar-dps`.
+  `consultar-dps`, e opção `--sefin-url` (ou `NFSE_SEFIN_URL`) para trocar a URL base da Sefin.
 - Exemplos de payload sem tomador, com IBS/CBS e de substituição em `docs/exemplos`.
 
 ### Corrigido

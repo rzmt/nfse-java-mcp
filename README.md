@@ -111,7 +111,11 @@ usado por várias threads; criar um a cada nota refaz o TLS em toda emissão.
 
 A produção restrita tem um endereço só para os dois leiautes. O contexto e a DPS precisam estar no
 mesmo leiaute; o SDK recusa a combinação errada antes de assinar. Para outro endereço (proxy, teste),
-use `EndpointResolver.defaultResolver().comSefin(ambiente, leiaute, uri)`.
+use `EndpointResolver.defaultResolver().comSefin(ambiente, leiaute, uri)`; na CLI, `--sefin-url` ou a
+variável `NFSE_SEFIN_URL`.
+
+Na produção restrita a página oficial lista `/API/SefinNacional`, e o SDK usa `/SefinNacional`, o
+endereço de sempre, que continua respondendo. Se ele parar de funcionar, troque pelo outro.
 
 ### O que o payload aceita
 

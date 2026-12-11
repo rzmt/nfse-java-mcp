@@ -40,6 +40,10 @@ public final class Cli {
         }
         String command = args[0];
         Args a = Args.parse(args);
+        String sefinUrl = a.get("sefin-url");
+        if (sefinUrl != null && !sefinUrl.isBlank()) {
+            System.setProperty("nfse.sefin.url", sefinUrl);
+        }
         try {
             switch (command) {
                 case "cert" -> cert(a);
@@ -223,6 +227,9 @@ public final class Cli {
               --leiaute 1.01|1.02               Leiaute e endereco da Sefin. Padrao: 1.01. O 1.02 (NT 009)
                                                 aceita IBSCBS e CNPJ alfanumerico. Em emitir, o campo
                                                 versaoDps do payload tem prioridade.
+              --sefin-url URL                   Troca a URL base da Sefin do ambiente e leiaute em uso
+                                                (ou env NFSE_SEFIN_URL). Ex.: testar na producao restrita
+                                                https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional
               --confirmar-producao              Obrigatorio para emitir/cancelar em PRODUCAO (doc fiscal REAL).
               --cert CAMINHO --senha SENHA      Ou via env NFSE_CERT_PATH / NFSE_CERT_PASSWORD.
               --json                            Saida JSON estavel (para agentes).

@@ -12,6 +12,10 @@ import java.util.Objects;
  * diferentes: o 1.01 atende em {@code /SefinNacional} (Ambiente 1) e o 1.02 em {@code /v2}
  * (Ambiente 2). A producao restrita tem um endereco so.
  *
+ * <p>Na producao restrita a pagina oficial lista {@code /API/SefinNacional}; esta classe usa
+ * {@code /SefinNacional}, que e o endereco de sempre e continua respondendo. Se ele deixar de
+ * funcionar, troque com {@link #comSefin(Ambiente, Leiaute, URI)}.
+ *
  * <p>Fonte: <a href="https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/apis-prod-restrita-e-producao">
  * enderecos das APIs em producao restrita e em producao</a>, conferida em 11/12/2026.
  */
