@@ -1,5 +1,9 @@
 name: Release
 
+# Publica ao receber uma tag v*: o SDK vai para o Maven Central e a CLI vira anexo do GitHub Release.
+# Antes da primeira tag, o repositorio precisa dos secrets CENTRAL_USERNAME, CENTRAL_PASSWORD,
+# GPG_PRIVATE_KEY e GPG_PASSPHRASE, e a versao dos pom.xml nao pode ser -SNAPSHOT.
+
 on:
   push:
     tags:
@@ -12,27 +16,40 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build e testes
-        run: mvn -B clean verify
-      - name: Renomear jars com a versao da tag
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+      - name: Conferir que a tag bate com a versao do pom
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          cp nfse-mcp/target/nfse-mcp.jar "nfse-mcp-${VERSION}.jar"
-          cp nfse-cli/target/nfse-cli.jar "nfse-cli-${VERSION}.jar"
-      - name: Criar GitHub Release com os jars
+          POM_VERSION="$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          if [ "$VERSION" != "$POM_VERSION" ]; then
+            echo "Tag ${GITHUB_REF_NAME} nao bate com a versao ${POM_VERSION} do pom.xml" >&2
+            exit 1
+          fi
+      - name: Publicar o SDK no Maven Central
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: mvn -B -Prelease clean deploy
+      - name: Criar GitHub Release com a CLI
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          cp nfse-cli/target/nfse-cli.jar "nfse-cli-${VERSION}.jar"
           gh release create "${GITHUB_REF_NAME}" \
             --title "${GITHUB_REF_NAME}" \
-            --notes "Servidor MCP e CLI da versao ${VERSION}. Veja o CHANGELOG.md. O nfse-sdk e distribuido pelo Maven Central." \
-            "nfse-mcp-${VERSION}.jar" \
+            --notes "SDK no Maven Central: io.github.rzmt:emissor-nfse-br:${VERSION}. O jar anexo e a CLI (java -jar). Veja o CHANGELOG.md." \
             "nfse-cli-${VERSION}.jar"

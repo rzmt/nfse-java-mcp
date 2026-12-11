@@ -5,6 +5,73 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+Primeira versão como **emissor-nfse-br** (antes `nfse-java-mcp`). Sai como `0.5.0`.
+
+### Alterado (quebra compatibilidade)
+- **Nome e coordenadas.** O repositório passa a ser `rzmt/emissor-nfse-br` e o SDK é publicado como
+  `io.github.rzmt:emissor-nfse-br` (antes `io.github.rafael-matos-dev:nfse-sdk`). O pacote Java raiz
+  passa de `br.com.nfse.sdk` para `br.com.emissornfse`. As versões 0.4.x continuam no Maven Central.
+- **`verAplic`** das DPS montadas pelo payload passa de `nfse-java-mcp` para `emissor-nfse-br`. Fora
+  isso, o XML da DPS no leiaute 1.01 é idêntico ao da 0.4.5 (travado por testes de referência).
+- `CancelamentoNfse` valida a chave (50 posições) e a justificativa (15 a 255 caracteres) antes de
+  montar o evento.
+- A CLI grava a DPS assinada em `./nfse-success-xml/` por padrão (antes `target/nfse-success-xml`,
+  que o `mvn clean` apagava). `NFSE_XML_SUCCESS_LOG_DIR` continua valendo.
+- O resultado do `emitir` da CLI ganhou os campos `pendente`, `idDps`, `erros`, `motivoPendencia`,
+  `nfseXml` (o XML autorizado já descompactado) e `consulta` (a resposta da consulta pelo Id da DPS,
+  numa emissão pendente). Os campos antigos continuam.
+- `CertificadoA1.privateKey()` devolve a chave extraída na carga, e a instância pode ser compartilhada
+  entre threads.
+
+### Removido
+- **Servidor MCP** (`nfse-mcp`). Agentes usam a CLI.
+- **Módulo `nfse-danfse`.** A geração do DANFSe fica só na
+  [`xml-danfse-br`](https://github.com/rzmt/xml-danfse-br) (`io.github.rzmt:xml-danfse-br`, pacote
+  `br.com.xmldanfse`, mesma API). A CLI já usa essa biblioteca no comando `danfse`.
+
+### Adicionado
+- **Leiaute 1.02 (NT 009)** ao lado do 1.01: `Leiaute.V1_01` e `Leiaute.V1_02`. A DPS 1.02 leva
+  `finNFSe`, `indDest`, o `cNBS` na posição nova e o grupo **IBSCBS** (`indFinal`, `cIndOp`, `CST`,
+  `cClassTrib`). Em produção cada leiaute tem o seu endereço (`/SefinNacional` e `/v2`), escolhido
+  pelo `NfseContext.leiaute(...)`. O cancelamento também segue o leiaute.
+- **Transmissão sem duplicar nota**: `TransmissorDps` (`nfse.transmissor()`), com `enviar` e
+  `retomar`, e o resultado tipado `ResultadoEmissao` (`Autorizada`, `Rejeitada`, `Pendente`). Consulta
+  a DPS antes de reenviar, espera e reenvia na rejeição E0008 (relógio adiantado) e trata a E2404.
+  A lógica veio do Lavio, onde já rodava em produção, com os mesmos cenários de teste.
+- `ContribuinteService.assinar(dps)`: gera e assina a DPS sem enviar, para a aplicação gravar o XML
+  antes da transmissão.
+- **Respostas tipadas**: `RespostaSefin` (chave, XML autorizado, Id da DPS, erros e alertas) e
+  `Rejeicao` (código, descrição, complemento). O SDK segue sem dependências: o leitor de JSON é interno.
+- **Validação contra o XSD oficial**: `XsdValidador`, com os esquemas 1.01 e 1.02 embutidos no jar, e
+  a opção `NfseContext.validarEsquema(true)` para validar antes de enviar.
+- **Tomador opcional**: sem `tomador`, a nota sai sem o grupo `toma`.
+- **Substituição**: grupo `subst` na DPS (`EmitirNfseRequest.SubstituicaoRequest`).
+- **PIS/COFINS e retenções federais**: grupo `tribFed`, com `tpRetPisCofins` (NT 007).
+- **Certificado a partir de bytes ou stream**: `CertificadoA1.fromBytes` e `fromInputStream`, para
+  certificados guardados em banco ou cofre.
+- **Erros de certificado com motivo**: `CertificadoA1Exception.motivo()` separa senha incorreta,
+  arquivo ausente, arquivo inválido e certificado fora da validade.
+- `EmitirNfseRequest.builder()`, `NfseContext.tempoLimite(...)` e
+  `EndpointResolver.comSefin(ambiente, leiaute, uri)`.
+- O `codigoNbs` aceita pontos (`1.1101.90.00`) e vai para a DPS só com os dígitos.
+- CLI: opção `--leiaute`, comandos `retomar` (retoma uma emissão pendente sem duplicar) e
+  `consultar-dps`.
+- Exemplos de payload sem tomador, com IBS/CBS e de substituição em `docs/exemplos`.
+
+### Corrigido
+- **CNPJ alfanumérico (IN RFB 2.229/2024)** era recusado no Id da DPS, no cancelamento e na leitura
+  do certificado. Agora é aceito no leiaute 1.02, o único cujo esquema o valida; no 1.01 o SDK recusa
+  com mensagem clara em vez de gerar um XML que a Sefin rejeitaria. Relato e proposta de correção de
+  [omartelo](https://github.com/omartelo) (#1, #2).
+- `CertificadoA1.cpfCnpj()` lê o documento do titular no nome comum (padrão ICP-Brasil) antes de
+  procurar no restante do certificado, e não confunde o CNPJ da autoridade de registro com o do titular.
+- `emitir-de-exemplo` não herda mais o grupo de substituição do exemplo, e recusa trocar o valor do
+  serviço quando o exemplo tem tributos federais em reais calculados sobre o valor original.
+
+### Descontinuado
+- `Nfse.danfse()`, `DanfseService` e o comando `pdf` da CLI: baixam o DANFSe da API oficial, que a
+  NT 008/2026 mandou desligar.
+
 ## [0.4.5] - 2026-06-25
 
 ### Adicionado
@@ -100,13 +167,13 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/).
 - `nfse-cli` — CLI para humanos e agentes que rodam shell.
 - Homologação por padrão; produção exige confirmação explícita.
 
-[Não lançado]: https://github.com/rafael-matos-dev/nfse-java-mcp/compare/v0.4.5...HEAD
-[0.4.5]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.4.5
-[0.4.4]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.4.4
-[0.4.3]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.4.3
-[0.4.2]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.4.2
-[0.4.1]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.4.1
-[0.4.0]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.4.0
-[0.3.0]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.3.0
-[0.2.0]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.2.0
-[0.1.0]: https://github.com/rafael-matos-dev/nfse-java-mcp/releases/tag/v0.1.0
+[Não lançado]: https://github.com/rzmt/emissor-nfse-br/compare/v0.4.5...HEAD
+[0.4.5]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.4.5
+[0.4.4]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.4.4
+[0.4.3]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.4.3
+[0.4.2]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.4.2
+[0.4.1]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.4.1
+[0.4.0]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.4.0
+[0.3.0]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.3.0
+[0.2.0]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.2.0
+[0.1.0]: https://github.com/rzmt/emissor-nfse-br/releases/tag/v0.1.0
