@@ -207,6 +207,10 @@ java -jar $JAR emitir-de-exemplo --exemplo nota-antiga.xml --numero 123 \
 
 - O leiaute 1.02 está validado contra o XSD oficial de 08/12/2026. A emissão real no Ambiente 2
   (`/v2`) e as regras de negócio da Sefin para o IBS/CBS ainda não foram exercitadas por este projeto.
+- **ME/EPP do Simples no leiaute 1.02**: as regras publicadas pela Sefin ([Anexo VI v1.04.02](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-04-02-nt009.xlsx),
+  regras 319 e 455) tornam obrigatórios `regApIBSCBSSN` e `cAtvSN`. Os dois chegam com a Release 4 da
+  NT 009, prevista para 24/12/2026, e ainda não existem no esquema oficial nem no SDK. Até lá, use o
+  leiaute 1.01, que é o padrão.
 - O grupo IBSCBS só é gerado no leiaute 1.02, com a classificação básica (`indFinal`, `cIndOp`, `CST`
   e `cClassTrib`). Destinatário diferente do tomador, imóveis, bens móveis e condomínios ficam de fora.
 - Da DPS, ficam de fora intermediário, obra, evento, comércio exterior, deduções e informações
