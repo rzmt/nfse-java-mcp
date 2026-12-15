@@ -45,7 +45,7 @@
         <junit.jupiter.version>5.12.2</junit.jupiter.version>
         <jackson.version>2.18.2</jackson.version>
         <bouncycastle.version>1.78.1</bouncycastle.version>
-        <xml-danfse-br.version>0.10.0</xml-danfse-br.version>
+        <xml-danfse-br.version>0.10.1</xml-danfse-br.version>
         <pdfbox.version>2.0.36</pdfbox.version>
     </properties>
 
