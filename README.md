@@ -124,6 +124,14 @@ endereço de sempre, que continua respondendo. Se ele parar de funcionar, troque
 - **Substituição.** `substituicao(new SubstituicaoRequest(chaveDaNotaAntiga, "99", "motivo com 15+ caracteres"))`.
 - **IBS/CBS** (só no leiaute 1.02): `indicadorConsumoFinal`, `codigoIndicadorOperacao`, `cst` e
   `codigoClassificacaoTributaria`. A DPS só declara a classificação; os valores quem calcula é a Sefin.
+- **Locação de bens móveis** (código `990401`, só no leiaute 1.02): os bens alugados vão em
+  `ibsCbs.bensMoveis` (NCM, descrição e quantidade; até 1.000). O grupo é exigido nesse código e
+  recusado nos demais (rejeições E0963 e E0967). Os códigos 99 não têm ISSQN: o `tributacaoIssqn`
+  passa a ser 4 (não incidência) por padrão, e outro valor é recusado (rejeição E0532). Exemplo em
+  [`emitir-locacao-bens-moveis.request.json`](docs/exemplos/emitir-locacao-bens-moveis.request.json).
+- **Simples Nacional na Release 4 da NT 009** (só no leiaute 1.02, opcionais):
+  `prestador.regimeApuracaoIbsCbsSimplesNacional` (`regApIBSCBSSN`) e
+  `servico.codigoAtividadeSimplesNacional` (`cAtvSN`). Veja as limitações abaixo antes de usar.
 - **PIS/COFINS e retenções federais**: `TributacaoRequest.federal`, com `tipoRetencao` (`tpRetPisCofins`).
 - **CNPJ alfanumérico** (IN RFB 2.229/2024), só no leiaute 1.02. No 1.01 o SDK recusa com mensagem clara.
 
@@ -209,10 +217,20 @@ java -jar $JAR emitir-de-exemplo --exemplo nota-antiga.xml --numero 123 \
   (`/v2`) e as regras de negócio da Sefin para o IBS/CBS ainda não foram exercitadas por este projeto.
 - **ME/EPP do Simples no leiaute 1.02**: as regras publicadas pela Sefin ([Anexo VI v1.04.02](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-04-02-nt009.xlsx),
   regras 319 e 455) tornam obrigatórios `regApIBSCBSSN` e `cAtvSN`. Os dois chegam com a Release 4 da
-  NT 009, prevista para 24/12/2026, e ainda não existem no esquema oficial nem no SDK. Até lá, use o
-  leiaute 1.01, que é o padrão.
+  NT 009, prevista para 24/12/2026, e ainda não existem no esquema oficial (o pacote publicado é o de
+  08/12/2026). O SDK já gera os dois quando informados, na posição que o leiaute do Anexo VI indica:
+  `regApIBSCBSSN` entre `regApTribSN` e `regEspTrib`, e `cAtvSN` entre `cNBS` e `xDescServ`. Essa
+  posição é provisória até sair o esquema da Release 4. Consequências:
+  - antes da Release 4 a Sefin deve recusar a DPS que leva esses campos: omita os dois até lá;
+  - com `validarEsquema(true)`, o SDK recusa a DPS que leva esses campos, porque valida contra o
+    esquema de 08/12/2026;
+  - o SDK não exige os campos nem confere as regras novas, como `cAtvSN` = 11 no código 990401: quem
+    recusa é a Sefin;
+  - o valor `4` (optante pendente) de `opSimpNac` e o grupo `gTribSN` da NFS-e também são da
+    Release 4 e não foram tratados.
 - O grupo IBSCBS só é gerado no leiaute 1.02, com a classificação básica (`indFinal`, `cIndOp`, `CST`
-  e `cClassTrib`). Destinatário diferente do tomador, imóveis, bens móveis e condomínios ficam de fora.
+  e `cClassTrib`) e os bens móveis da locação (código 990401). Destinatário diferente do tomador,
+  imóveis e condomínios ficam de fora. O DANFSe da `xml-danfse-br` ainda não mostra os bens móveis.
 - Da DPS, ficam de fora intermediário, obra, evento, comércio exterior, deduções e informações
   complementares. O `emitir-de-exemplo` não preserva esses grupos se o exemplo os tiver.
 - Eventos: só o cancelamento (101101). A distribuição de documentos por NSU (ADN) não está no SDK.

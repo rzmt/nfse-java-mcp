@@ -5,6 +5,8 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;
@@ -70,11 +72,21 @@ public final class DpsXmlReader {
         if (ibsCbs == null) {
             return null;
         }
+        List<Dps.BemMovel> bensMoveis = new ArrayList<>();
+        for (Element bem : childrenByLocalName(ibsCbs, "bensMoveis")) {
+            String quantidade = text(bem, "qtdNCMBemMovel");
+            bensMoveis.add(new Dps.BemMovel(
+                text(bem, "cNCMBemMovel"),
+                text(bem, "xNCMBemMovel"),
+                quantidade == null ? 0 : Integer.parseInt(quantidade)
+            ));
+        }
         return new Dps.IbsCbs(
             integerOrNull(text(ibsCbs, "indFinal")),
             text(ibsCbs, "cIndOp"),
             text(ibsCbs, "CST"),
-            text(ibsCbs, "cClassTrib")
+            text(ibsCbs, "cClassTrib"),
+            bensMoveis
         );
     }
 
@@ -86,7 +98,8 @@ public final class DpsXmlReader {
         Dps.RegimeTributario regime = regTrib == null ? null : new Dps.RegimeTributario(
             integerOrNull(text(regTrib, "opSimpNac")),
             integerOrNull(text(regTrib, "regApTribSN")),
-            integerOrNull(text(regTrib, "regEspTrib"))
+            integerOrNull(text(regTrib, "regEspTrib")),
+            integerOrNull(text(regTrib, "regApIBSCBSSN"))
         );
         return new Dps.Prestador(
             text(prest, "CNPJ"),
@@ -133,7 +146,8 @@ public final class DpsXmlReader {
             text(serv, "cTribNac"),
             text(serv, "cTribMun"),
             text(serv, "xDescServ"),
-            text(serv, "cNBS")
+            text(serv, "cNBS"),
+            text(serv, "cAtvSN")
         );
     }
 
@@ -215,6 +229,18 @@ public final class DpsXmlReader {
             }
         }
         return null;
+    }
+
+    /** Filhos diretos com o local name informado, na ordem do documento. */
+    private static List<Element> childrenByLocalName(Element scope, String localName) {
+        List<Element> encontrados = new ArrayList<>();
+        NodeList children = scope.getChildNodes();
+        for (int index = 0; index < children.getLength(); index++) {
+            if (children.item(index) instanceof Element element && localName.equals(localName(element))) {
+                encontrados.add(element);
+            }
+        }
+        return encontrados;
     }
 
     /** Texto do primeiro descendente com o local name informado, ou null. */

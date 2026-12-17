@@ -57,6 +57,17 @@ Primeira versão como **emissor-nfse-br** (antes `nfse-java-mcp`). Sai como `0.5
 - CLI: opção `--leiaute`, comandos `retomar` (retoma uma emissão pendente sem duplicar) e
   `consultar-dps`, e opção `--sefin-url` (ou `NFSE_SEFIN_URL`) para trocar a URL base da Sefin.
 - Exemplos de payload sem tomador, com IBS/CBS e de substituição em `docs/exemplos`.
+- **Locação de bens móveis** (código `990401`, NT 009): grupo `IBSCBS/bensMoveis` na DPS 1.02
+  (`IbsCbsRequest.bensMoveis`, com NCM, descrição e quantidade). O SDK recusa o código sem o grupo e o
+  grupo em outro código (E0963 e E0967). Exemplo em `docs/exemplos/emitir-locacao-bens-moveis.request.json`.
+- Nos códigos de tributação 99, que não têm ISSQN, o `tributacaoIssqn` passa a ser 4 (não incidência)
+  por padrão, e outro valor é recusado antes do envio (E0532). Nos demais códigos o padrão segue 1.
+- **Campos do Simples da Release 4 da NT 009**, opcionais e só no leiaute 1.02:
+  `PrestadorRequest.regimeApuracaoIbsCbsSimplesNacional` (`regApIBSCBSSN`) e
+  `ServicoRequest.codigoAtividadeSimplesNacional` (`cAtvSN`). Ainda não estão no esquema oficial
+  (08/12/2026); a posição segue o leiaute do Anexo VI v1.04.02 e é provisória. Ver as limitações no README.
+- O leitor de DPS (`DpsXmlReader`) e o `emitir-de-exemplo` preservam os bens móveis e os dois campos
+  do Simples.
 
 ### Corrigido
 - **CNPJ alfanumérico (IN RFB 2.229/2024)** era recusado no Id da DPS, no cancelamento e na leitura

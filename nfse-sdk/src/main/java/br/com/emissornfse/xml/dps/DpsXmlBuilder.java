@@ -18,7 +18,8 @@ import org.w3c.dom.Element;
 
 /**
  * Gera o XML da DPS na ordem que o esquema oficial exige. O leiaute sai do atributo {@code versao}
- * da {@link Dps}: no 1.02 a DPS leva {@code finNFSe}, {@code indDest} e, se informado, o grupo IBSCBS.
+ * da {@link Dps}: no 1.02 a DPS leva {@code finNFSe}, {@code indDest} e, se informado, o grupo IBSCBS
+ * (com os bens moveis da locacao, no codigo 990401).
  */
 public final class DpsXmlBuilder {
     private static final String NAMESPACE = "http://www.sped.fazenda.gov.br/nfse";
@@ -29,6 +30,8 @@ public final class DpsXmlBuilder {
     private static final String FINALIDADE_REGULAR = "0";
     /** {@code indDest}: 0 = o destinatario do servico e o proprio tomador. */
     private static final String DESTINATARIO_E_O_TOMADOR = "0";
+    /** {@code cTribNac} da locacao de bens moveis (subitem 99.04.01). */
+    static final String CODIGO_LOCACAO_BENS_MOVEIS = "990401";
 
     /** Formata um instante no fuso oficial (America/Sao_Paulo), p/ dhEmi e dhEvento. */
     public static String formatarDataHora(OffsetDateTime dataHora) {
@@ -63,9 +66,38 @@ public final class DpsXmlBuilder {
             throw new DpsXmlException(
                 "O grupo IBSCBS so e gerado no leiaute 1.02: informe versao=\"1.02\" na DPS.");
         }
+        if (leiaute != Leiaute.V1_02) {
+            Dps.RegimeTributario regime = data.prestador() == null ? null : data.prestador().regimeTributario();
+            if (regime != null && regime.regimeApuracaoIbsCbsSimplesNacional() != null) {
+                throw new DpsXmlException(
+                    "regApIBSCBSSN so existe no leiaute 1.02: informe versao=\"1.02\" na DPS.");
+            }
+            if (data.servico() != null && hasText(data.servico().codigoAtividadeSimplesNacional())) {
+                throw new DpsXmlException("cAtvSN so existe no leiaute 1.02: informe versao=\"1.02\" na DPS.");
+            }
+        }
+        validarBensMoveis(data, leiaute);
         if (!leiaute.aceitaCnpjAlfanumerico()) {
             recusarCnpjAlfanumerico(data.prestador() == null ? null : data.prestador().cnpj(), "prestador");
             recusarCnpjAlfanumerico(data.tomador() == null ? null : data.tomador().cnpj(), "tomador");
+        }
+    }
+
+    // Regras E0963 e E0967 do Anexo I (leiaute 1.02): o grupo bensMoveis e exigido no codigo
+    // 99.04.01 (locacao de bens moveis) e recusado nos demais.
+    private static void validarBensMoveis(Dps.InfDps data, Leiaute leiaute) {
+        if (leiaute != Leiaute.V1_02 || data.servico() == null) {
+            return;
+        }
+        boolean locacaoBensMoveis = CODIGO_LOCACAO_BENS_MOVEIS.equals(data.servico().codigoTributacaoNacional());
+        boolean temBens = data.ibsCbs() != null && !data.ibsCbs().bensMoveis().isEmpty();
+        if (locacaoBensMoveis && !temBens) {
+            throw new DpsXmlException("O codigo 990401 (locacao de bens moveis) exige o grupo IBSCBS/bensMoveis"
+                + " com ao menos um bem (rejeicao E0963 da Sefin).");
+        }
+        if (!locacaoBensMoveis && temBens) {
+            throw new DpsXmlException("O grupo IBSCBS/bensMoveis so e aceito no codigo 990401 (locacao de bens"
+                + " moveis); recebido cTribNac " + data.servico().codigoTributacaoNacional() + " (rejeicao E0967).");
         }
     }
 
@@ -121,6 +153,9 @@ public final class DpsXmlBuilder {
             Element regime = element(prestador, "regTrib");
             append(regime, "opSimpNac", data.regimeTributario().opcaoSimplesNacional());
             append(regime, "regApTribSN", data.regimeTributario().regimeApuracaoSimplesNacional());
+            // Posicao provisoria, pela ordem do leiaute no Anexo VI v1.04.02 (Release 4 da NT 009):
+            // o esquema oficial de 08/12/2026 ainda nao tem este campo.
+            append(regime, "regApIBSCBSSN", data.regimeTributario().regimeApuracaoIbsCbsSimplesNacional());
             append(regime, "regEspTrib", data.regimeTributario().regimeEspecialTributacao());
         }
     }
@@ -164,6 +199,9 @@ public final class DpsXmlBuilder {
         // O leiaute 1.02 trocou a ordem: o cNBS passou para antes da descricao do servico.
         if (leiaute == Leiaute.V1_02) {
             append(codigoServico, "cNBS", data.codigoNbs());
+            // Posicao provisoria, pela ordem do leiaute no Anexo VI v1.04.02 (Release 4 da NT 009):
+            // o esquema oficial de 08/12/2026 ainda nao tem este campo.
+            append(codigoServico, "cAtvSN", data.codigoAtividadeSimplesNacional());
             append(codigoServico, "xDescServ", data.descricao());
         } else {
             append(codigoServico, "xDescServ", data.descricao());
@@ -226,6 +264,12 @@ public final class DpsXmlBuilder {
         Element ibsCbs = element(parent, "IBSCBS");
         append(ibsCbs, "indFinal", data.indicadorConsumoFinal());
         append(ibsCbs, "cIndOp", data.codigoIndicadorOperacao());
+        for (Dps.BemMovel bem : data.bensMoveis()) {
+            Element grupo = element(ibsCbs, "bensMoveis");
+            append(grupo, "cNCMBemMovel", bem.ncm());
+            append(grupo, "xNCMBemMovel", bem.descricao());
+            append(grupo, "qtdNCMBemMovel", bem.quantidade());
+        }
         Element valores = element(ibsCbs, "valores");
         Element trib = element(valores, "trib");
         append(trib, "CST", data.cst());

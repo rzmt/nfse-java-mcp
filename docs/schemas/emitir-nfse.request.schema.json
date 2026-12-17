@@ -28,6 +28,7 @@
         "email": {"type": "string", "format": "email"},
         "opcaoSimplesNacional": {"type": "integer", "enum": [1, 2, 3], "default": 2, "description": "1 nao optante; 2 MEI; 3 ME/EPP."},
         "regimeApuracaoSimplesNacional": {"type": "integer", "enum": [1, 2, 3]},
+        "regimeApuracaoIbsCbsSimplesNacional": {"type": "integer", "enum": [1, 2, 3], "description": "regApIBSCBSSN, so no leiaute 1.02: 1 IBS e CBS pelo Simples; 2 CBS pelo Simples e IBS pelo regime regular; 3 os dois pelo regime regular. Obrigatorio para ME/EPP a partir da Release 4 da NT 009 (prevista para 24/12/2026); antes dela a Sefin recusa o campo, que ainda nao esta no esquema oficial."},
         "regimeEspecialTributacao": {"type": "integer", "default": 0}
       },
       "additionalProperties": false
@@ -60,7 +61,8 @@
         "codigoTributacaoNacional": {"type": "string", "pattern": "^[0-9]{6}$"},
         "codigoTributacaoMunicipal": {"type": "string"},
         "descricao": {"type": "string", "minLength": 1, "maxLength": 2000},
-        "codigoNbs": {"type": "string", "description": "Nove digitos, com ou sem pontos (1.1101.90.00)."}
+        "codigoNbs": {"type": "string", "description": "Nove digitos, com ou sem pontos (1.1101.90.00)."},
+        "codigoAtividadeSimplesNacional": {"type": "string", "pattern": "^[0-9]{1,2}$", "description": "cAtvSN, so no leiaute 1.02; 11 na locacao de bens moveis (990401). Obrigatorio para ME/EPP a partir da Release 4 da NT 009 (prevista para 24/12/2026); antes dela a Sefin recusa o campo, que ainda nao esta no esquema oficial."}
       },
       "additionalProperties": false
     },
@@ -68,7 +70,7 @@
       "type": "object",
       "description": "Informe indicadorTotalTributos (ex.: MEI) OU percentualTotalTributosSimplesNacional (ME/EPP).",
       "properties": {
-        "tributacaoIssqn": {"type": "integer", "enum": [1, 2, 3, 4], "default": 1},
+        "tributacaoIssqn": {"type": "integer", "enum": [1, 2, 3, 4], "default": 1, "description": "1 tributavel; 2 imunidade; 3 exportacao; 4 nao incidencia. Nos codigos de tributacao 99 (sem ISSQN) o padrao e 4, e qualquer outro valor e recusado (rejeicao E0532)."},
         "tipoRetencaoIssqn": {"type": "integer", "enum": [1, 2, 3], "default": 1},
         "indicadorTotalTributos": {"type": "integer", "enum": [0]},
         "percentualTotalTributosSimplesNacional": {"type": "number"},
@@ -122,7 +124,23 @@
         "indicadorConsumoFinal": {"type": "integer", "enum": [0, 1], "description": "1 para uso ou consumo pessoal (pessoa fisica)."},
         "codigoIndicadorOperacao": {"type": "string", "pattern": "^[0-9]{6}$"},
         "cst": {"type": "string", "pattern": "^[0-9]{3}$"},
-        "codigoClassificacaoTributaria": {"type": "string", "pattern": "^[0-9]{6}$"}
+        "codigoClassificacaoTributaria": {"type": "string", "pattern": "^[0-9]{6}$"},
+        "bensMoveis": {
+          "type": "array",
+          "description": "Bens alugados (grupo bensMoveis). Exigido no codigo 990401 (locacao de bens moveis) e recusado nos demais.",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "required": ["ncm", "descricao", "quantidade"],
+            "properties": {
+              "ncm": {"type": "string", "description": "NCM do bem, oito digitos, com ou sem pontos (8471.30.12). A Sefin recusa NCM inexistente (E0973)."},
+              "descricao": {"type": "string", "minLength": 1, "maxLength": 150},
+              "quantidade": {"type": "integer", "minimum": 1, "maximum": 999}
+            },
+            "additionalProperties": false
+          }
+        }
       },
       "additionalProperties": false
     }

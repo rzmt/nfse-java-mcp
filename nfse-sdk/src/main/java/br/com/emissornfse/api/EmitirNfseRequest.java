@@ -6,6 +6,8 @@ import br.com.emissornfse.xml.dps.DpsIdGenerator;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -34,6 +36,9 @@ public record EmitirNfseRequest(
     public static final String VERSAO_APLICATIVO = "emissor-nfse-br";
 
     private static final Set<String> MOTIVOS_SUBSTITUICAO = Set.of("01", "02", "03", "04", "05", "99");
+    /** {@code tribISSQN} 4 = nao incidencia, o unico aceito nos codigos 99 (rejeicao E0532). */
+    private static final int ISSQN_NAO_INCIDENCIA = 4;
+    private static final int MAXIMO_BENS_MOVEIS = 1000;
 
     /** Payload sem substituicao e sem IBSCBS. */
     public EmitirNfseRequest(
@@ -109,9 +114,19 @@ public record EmitirNfseRequest(
             new Dps.RegimeTributario(
                 prestador == null ? 2 : valueOr(prestador.opcaoSimplesNacional(), 2),
                 prestador == null ? null : prestador.regimeApuracaoSimplesNacional(),
-                prestador == null ? 0 : valueOr(prestador.regimeEspecialTributacao(), 0)
+                prestador == null ? 0 : valueOr(prestador.regimeEspecialTributacao(), 0),
+                regimeApuracaoIbsCbs()
             )
         );
+    }
+
+    private Integer regimeApuracaoIbsCbs() {
+        Integer regime = prestador == null ? null : prestador.regimeApuracaoIbsCbsSimplesNacional();
+        if (regime != null && (regime < 1 || regime > 3)) {
+            throw new IllegalArgumentException(
+                "prestador.regimeApuracaoIbsCbsSimplesNacional deve ser 1, 2 ou 3 (recebido: " + regime + ").");
+        }
+        return regime;
     }
 
     // Sem tomador (ou com o grupo todo em branco), a nota sai sem o grupo toma. Com tomador, o
@@ -164,8 +179,29 @@ public record EmitirNfseRequest(
             required(servico.codigoTributacaoNacional(), "servico.codigoTributacaoNacional"),
             servico.codigoTributacaoMunicipal(),
             required(servico.descricao(), "servico.descricao"),
-            soDigitos(servico.codigoNbs())
+            soDigitos(servico.codigoNbs()),
+            codigoAtividadeSimples()
         );
+    }
+
+    // Gravado como veio: a NT 009 escreve os codigos com um digito (7) e o Anexo VI com dois (07).
+    private String codigoAtividadeSimples() {
+        String codigo = servico.codigoAtividadeSimplesNacional();
+        if (!hasText(codigo)) {
+            return null;
+        }
+        String limpo = codigo.trim();
+        if (!limpo.matches("[0-9]{1,2}")) {
+            throw new IllegalArgumentException(
+                "servico.codigoAtividadeSimplesNacional deve ter um ou dois digitos (recebido: " + limpo + ").");
+        }
+        return limpo;
+    }
+
+    // Os codigos 99 (operacoes so de IBS/CBS, como a locacao de bens moveis) nao tem ISSQN.
+    private boolean semIncidenciaDeIssqn() {
+        String codigo = servico == null ? null : servico.codigoTributacaoNacional();
+        return codigo != null && codigo.trim().startsWith("99");
     }
 
     private Dps.Tributacao tributacaoDps() {
@@ -185,8 +221,17 @@ public record EmitirNfseRequest(
                 "Informe tributacao.indicadorTotalTributos ou tributacao.percentualTotalTributosSimplesNacional.");
         }
 
+        Integer tributacaoIssqn = tributacao.tributacaoIssqn();
+        if (semIncidenciaDeIssqn()) {
+            if (tributacaoIssqn != null && tributacaoIssqn != ISSQN_NAO_INCIDENCIA) {
+                throw new IllegalArgumentException("Nos codigos de tributacao 99 (sem ISSQN), tributacao.tributacaoIssqn"
+                    + " deve ser 4, nao incidencia (recebido: " + tributacaoIssqn + "; rejeicao E0532 da Sefin).");
+            }
+            tributacaoIssqn = ISSQN_NAO_INCIDENCIA;
+        }
+
         return new Dps.Tributacao(
-            valueOr(tributacao.tributacaoIssqn(), 1),
+            valueOr(tributacaoIssqn, 1),
             valueOr(tributacao.tipoRetencaoIssqn(), 1),
             indicadorTotalTributos,
             percentual,
@@ -264,8 +309,44 @@ public record EmitirNfseRequest(
             indicadorConsumoFinal,
             digitos(ibsCbs.codigoIndicadorOperacao(), 6, "ibsCbs.codigoIndicadorOperacao", false),
             digitos(ibsCbs.cst(), 3, "ibsCbs.cst", true),
-            digitos(ibsCbs.codigoClassificacaoTributaria(), 6, "ibsCbs.codigoClassificacaoTributaria", true)
+            digitos(ibsCbs.codigoClassificacaoTributaria(), 6, "ibsCbs.codigoClassificacaoTributaria", true),
+            bensMoveisDps()
         );
+    }
+
+    private List<Dps.BemMovel> bensMoveisDps() {
+        List<BemMovelRequest> origem = ibsCbs.bensMoveis();
+        if (origem == null || origem.isEmpty()) {
+            return List.of();
+        }
+        if (origem.size() > MAXIMO_BENS_MOVEIS) {
+            throw new IllegalArgumentException(
+                "ibsCbs.bensMoveis aceita ate " + MAXIMO_BENS_MOVEIS + " itens (recebido: " + origem.size() + ").");
+        }
+        List<Dps.BemMovel> bens = new ArrayList<>();
+        for (int indice = 0; indice < origem.size(); indice++) {
+            String campo = "ibsCbs.bensMoveis[" + indice + "]";
+            BemMovelRequest bem = required(origem.get(indice), campo);
+            // O NCM costuma ser escrito com pontos (8471.30.12); a DPS leva so os oito digitos.
+            String ncmInformado = required(bem.ncm(), campo + ".ncm").trim();
+            String ncm = ncmInformado.replaceAll("[.\\s]", "");
+            if (!ncm.matches("[0-9]{8}")) {
+                throw new IllegalArgumentException(
+                    campo + ".ncm deve ter 8 digitos, com ou sem pontos (recebido: " + ncmInformado + ").");
+            }
+            String descricao = required(bem.descricao(), campo + ".descricao").trim();
+            if (descricao.length() > 150) {
+                throw new IllegalArgumentException(
+                    campo + ".descricao deve ter ate 150 caracteres (recebido: " + descricao.length() + ").");
+            }
+            int quantidade = required(bem.quantidade(), campo + ".quantidade");
+            if (quantidade < 1 || quantidade > 999) {
+                throw new IllegalArgumentException(
+                    campo + ".quantidade deve estar entre 1 e 999 (recebido: " + quantidade + ").");
+            }
+            bens.add(new Dps.BemMovel(ncm, descricao, quantidade));
+        }
+        return bens;
     }
 
     private static String digitos(String value, int tamanho, String field, boolean obrigatorio) {
@@ -324,8 +405,16 @@ public record EmitirNfseRequest(
         String email,
         Integer opcaoSimplesNacional,
         Integer regimeApuracaoSimplesNacional,
-        Integer regimeEspecialTributacao
+        Integer regimeEspecialTributacao,
+        Integer regimeApuracaoIbsCbsSimplesNacional
     ) {
+        /** Prestador sem {@code regApIBSCBSSN}. */
+        public PrestadorRequest(String cnpj, String cpf, String inscricaoMunicipal, String telefone, String email,
+                                Integer opcaoSimplesNacional, Integer regimeApuracaoSimplesNacional,
+                                Integer regimeEspecialTributacao) {
+            this(cnpj, cpf, inscricaoMunicipal, telefone, email, opcaoSimplesNacional, regimeApuracaoSimplesNacional,
+                regimeEspecialTributacao, null);
+        }
     }
 
     public record TomadorRequest(
@@ -353,13 +442,23 @@ public record EmitirNfseRequest(
         }
     }
 
+    /**
+     * @param codigoAtividadeSimplesNacional {@code cAtvSN}, um ou dois digitos, so no leiaute 1.02;
+     *     opcional (ver {@link Dps.Servico})
+     */
     public record ServicoRequest(
         String codigoLocalPrestacao,
         String codigoTributacaoNacional,
         String codigoTributacaoMunicipal,
         String descricao,
-        String codigoNbs
+        String codigoNbs,
+        String codigoAtividadeSimplesNacional
     ) {
+        /** Servico sem {@code cAtvSN}. */
+        public ServicoRequest(String codigoLocalPrestacao, String codigoTributacaoNacional,
+                              String codigoTributacaoMunicipal, String descricao, String codigoNbs) {
+            this(codigoLocalPrestacao, codigoTributacaoNacional, codigoTributacaoMunicipal, descricao, codigoNbs, null);
+        }
     }
 
     public record TributacaoRequest(
@@ -417,13 +516,30 @@ public record EmitirNfseRequest(
      * @param codigoIndicadorOperacao {@code cIndOp}, seis digitos; opcional
      * @param cst tres digitos
      * @param codigoClassificacaoTributaria {@code cClassTrib}, seis digitos
+     * @param bensMoveis bens alugados (ate 1000), exigidos no codigo 990401 e recusados nos demais
      */
     public record IbsCbsRequest(
         Integer indicadorConsumoFinal,
         String codigoIndicadorOperacao,
         String cst,
-        String codigoClassificacaoTributaria
+        String codigoClassificacaoTributaria,
+        List<BemMovelRequest> bensMoveis
     ) {
+        /** Classificacao sem bens moveis. */
+        public IbsCbsRequest(Integer indicadorConsumoFinal, String codigoIndicadorOperacao, String cst,
+                             String codigoClassificacaoTributaria) {
+            this(indicadorConsumoFinal, codigoIndicadorOperacao, cst, codigoClassificacaoTributaria, null);
+        }
+    }
+
+    /**
+     * Bem movel objeto da locacao (grupo {@code bensMoveis}).
+     *
+     * @param ncm oito digitos, com ou sem pontos (8504.40.90)
+     * @param descricao de 1 a 150 caracteres
+     * @param quantidade de 1 a 999
+     */
+    public record BemMovelRequest(String ncm, String descricao, Integer quantidade) {
     }
 
     /** Monta o payload campo a campo, sem depender da ordem dos argumentos do record. */

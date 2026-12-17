@@ -4,6 +4,7 @@ import br.com.emissornfse.Leiaute;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -114,13 +115,30 @@ public record Dps(String versao, InfDps infDps) {
         }
     }
 
+    /**
+     * Grupo {@code regTrib}.
+     *
+     * @param opcaoSimplesNacional {@code opSimpNac}: 1 nao optante; 2 MEI; 3 ME/EPP
+     * @param regimeApuracaoSimplesNacional {@code regApTribSN}, para ME/EPP
+     * @param regimeEspecialTributacao {@code regEspTrib}
+     * @param regimeApuracaoIbsCbsSimplesNacional {@code regApIBSCBSSN} (so no leiaute 1.02): 1 IBS e
+     *     CBS apurados pelo Simples; 2 CBS pelo Simples e IBS pelo regime regular; 3 os dois pelo
+     *     regime regular. Vem da Release 4 da NT 009 e ainda nao esta no esquema oficial de
+     *     08/12/2026; pode ser {@code null}
+     */
     public record RegimeTributario(
         Integer opcaoSimplesNacional,
         Integer regimeApuracaoSimplesNacional,
-        Integer regimeEspecialTributacao
+        Integer regimeEspecialTributacao,
+        Integer regimeApuracaoIbsCbsSimplesNacional
     ) {
+        public RegimeTributario(Integer opcaoSimplesNacional, Integer regimeApuracaoSimplesNacional,
+                                Integer regimeEspecialTributacao) {
+            this(opcaoSimplesNacional, regimeApuracaoSimplesNacional, regimeEspecialTributacao, null);
+        }
+
         public RegimeTributario(Integer opcaoSimplesNacional, Integer regimeEspecialTributacao) {
-            this(opcaoSimplesNacional, null, regimeEspecialTributacao);
+            this(opcaoSimplesNacional, null, regimeEspecialTributacao, null);
         }
     }
 
@@ -137,15 +155,28 @@ public record Dps(String versao, InfDps infDps) {
     ) {
     }
 
+    /**
+     * Grupo {@code serv}.
+     *
+     * @param codigoAtividadeSimplesNacional {@code cAtvSN} (so no leiaute 1.02), um ou dois digitos,
+     *     gravado como informado; 11 e a locacao de bens moveis. Vem da Release 4 da NT 009 e ainda
+     *     nao esta no esquema oficial de 08/12/2026; pode ser {@code null}
+     */
     public record Servico(
         String codigoLocalPrestacao,
         String codigoTributacaoNacional,
         String codigoTributacaoMunicipal,
         String descricao,
-        String codigoNbs
+        String codigoNbs,
+        String codigoAtividadeSimplesNacional
     ) {
+        public Servico(String codigoLocalPrestacao, String codigoTributacaoNacional, String codigoTributacaoMunicipal,
+                       String descricao, String codigoNbs) {
+            this(codigoLocalPrestacao, codigoTributacaoNacional, codigoTributacaoMunicipal, descricao, codigoNbs, null);
+        }
+
         public Servico(String codigoLocalPrestacao, String codigoTributacaoNacional, String descricao) {
-            this(codigoLocalPrestacao, codigoTributacaoNacional, null, descricao, null);
+            this(codigoLocalPrestacao, codigoTributacaoNacional, null, descricao, null, null);
         }
     }
 
@@ -206,12 +237,33 @@ public record Dps(String versao, InfDps infDps) {
      * @param codigoIndicadorOperacao {@code cIndOp}, seis digitos; pode ser {@code null}
      * @param cst codigo de situacao tributaria do IBS/CBS, tres digitos
      * @param codigoClassificacaoTributaria {@code cClassTrib}, seis digitos
+     * @param bensMoveis grupo {@code bensMoveis} (0 a 1000), exigido quando o {@code cTribNac} e
+     *     99.04.01 (locacao de bens moveis) e recusado nos demais codigos; {@code null} vira lista vazia
      */
     public record IbsCbs(
         Integer indicadorConsumoFinal,
         String codigoIndicadorOperacao,
         String cst,
-        String codigoClassificacaoTributaria
+        String codigoClassificacaoTributaria,
+        List<BemMovel> bensMoveis
     ) {
+        public IbsCbs {
+            bensMoveis = bensMoveis == null ? List.of() : List.copyOf(bensMoveis);
+        }
+
+        public IbsCbs(Integer indicadorConsumoFinal, String codigoIndicadorOperacao, String cst,
+                      String codigoClassificacaoTributaria) {
+            this(indicadorConsumoFinal, codigoIndicadorOperacao, cst, codigoClassificacaoTributaria, null);
+        }
+    }
+
+    /**
+     * Um item do grupo {@code bensMoveis}: o bem movel objeto da locacao.
+     *
+     * @param ncm {@code cNCMBemMovel}, oito digitos; a Sefin recusa NCM inexistente (E0973)
+     * @param descricao {@code xNCMBemMovel}, de 1 a 150 caracteres
+     * @param quantidade {@code qtdNCMBemMovel}, de 1 a 999
+     */
+    public record BemMovel(String ncm, String descricao, int quantidade) {
     }
 }
