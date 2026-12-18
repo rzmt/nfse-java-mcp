@@ -2,6 +2,7 @@ package br.com.emissornfse.xml.dps;
 
 import br.com.emissornfse.Documentos;
 import br.com.emissornfse.Leiaute;
+import br.com.emissornfse.internal.FormatoDocumento;
 import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -115,11 +116,11 @@ public final class DpsXmlBuilder {
             throw new DpsXmlException("Informe um documento so do " + papel + ": CNPJ ou CPF, nao os dois.");
         }
         if (hasText(cnpj) && !Documentos.ehCnpj(Documentos.normalizar(cnpj))) {
-            throw new DpsXmlException("CNPJ do " + papel + " invalido: " + Documentos.FORMATO_CNPJ
+            throw new DpsXmlException("CNPJ do " + papel + " invalido: " + FormatoDocumento.CNPJ
                 + " (recebido: " + Documentos.normalizar(cnpj).length() + " posicoes, sem a mascara).");
         }
         if (hasText(cpf) && !Documentos.ehCpf(Documentos.normalizar(cpf))) {
-            throw new DpsXmlException("CPF do " + papel + " invalido: " + Documentos.FORMATO_CPF
+            throw new DpsXmlException("CPF do " + papel + " invalido: " + FormatoDocumento.CPF
                 + " (recebido: " + Documentos.normalizar(cpf).length() + " posicoes, sem a mascara).");
         }
     }

@@ -3,6 +3,7 @@ package br.com.emissornfse.xml.dps;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,5 +59,7 @@ class DpsIdGeneratorTest {
 
         assertTrue(erro.getMessage().contains("12 letras ou digitos seguidos de 2 digitos verificadores"),
             erro.getMessage());
+        assertTrue(erro.getMessage().contains("recebido: 14 posicoes"), erro.getMessage());
+        assertFalse(erro.getMessage().contains("12ABC34501DEXX"), erro.getMessage());
     }
 }

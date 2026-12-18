@@ -1,6 +1,7 @@
 package br.com.emissornfse.xml.dps;
 
 import br.com.emissornfse.Documentos;
+import br.com.emissornfse.internal.FormatoDocumento;
 import java.util.Objects;
 
 public final class DpsIdGenerator {
@@ -20,8 +21,8 @@ public final class DpsIdGenerator {
 
         boolean cnpj = Documentos.ehCnpj(documento);
         if (!cnpj && !Documentos.ehCpf(documento)) {
-            throw new IllegalArgumentException("CPF/CNPJ do emitente invalido: " + Documentos.FORMATO_CPF + ", e "
-                + Documentos.FORMATO_CNPJ + " (recebido: " + documento.length() + " posicoes, sem a mascara).");
+            throw new IllegalArgumentException("CPF/CNPJ do emitente invalido: " + FormatoDocumento.CPF + ", e "
+                + FormatoDocumento.CNPJ + " (recebido: " + documento.length() + " posicoes, sem a mascara).");
         }
         if (municipio.length() != 7) {
             throw new IllegalArgumentException("Codigo do municipio deve ter 7 digitos.");

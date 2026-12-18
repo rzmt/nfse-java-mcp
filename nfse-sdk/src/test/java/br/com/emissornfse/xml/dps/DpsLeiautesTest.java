@@ -136,6 +136,15 @@ class DpsLeiautesTest {
         assertValido(xml, Leiaute.V1_02);
         DpsXmlException recusa = assertThrows(DpsXmlException.class, () -> builder.build(dps101));
         assertTrue(recusa.getMessage().contains("leiaute 1.02"), recusa.getMessage());
+
+        Dps mascarado101 = DpsFixtures.com(DpsFixtures.cpfSemEndereco(),
+            inf -> DpsFixtures.comPrestador(inf, "12.abc.345/01de-35"));
+        Dps tomadorMascarado101 = DpsFixtures.com(DpsFixtures.cpfSemEndereco(), inf -> comTomador(inf,
+            new Dps.Tomador("12.abc.345/01de-35", null, "EMPRESA FICTICIA", null, null, null)));
+        assertTrue(assertThrows(DpsXmlException.class, () -> builder.build(mascarado101)).getMessage()
+            .startsWith("CNPJ alfanumerico do prestador"));
+        assertTrue(assertThrows(DpsXmlException.class, () -> builder.build(tomadorMascarado101)).getMessage()
+            .startsWith("CNPJ alfanumerico do tomador"));
     }
 
     // Com mascara ou em minusculas, CPF e CNPJ vao para o XML normalizados, como no Id da DPS. Vale para
@@ -190,7 +199,42 @@ class DpsLeiautesTest {
         DpsXmlException cpf = assertThrows(DpsXmlException.class, () -> builder.build(cpfCurto));
 
         assertTrue(cnpj.getMessage().startsWith("CNPJ do tomador invalido"), cnpj.getMessage());
+        assertTrue(cnpj.getMessage().contains("recebido: 14 posicoes"), cnpj.getMessage());
+        assertFalse(cnpj.getMessage().contains("12ABC34501DEXX"), cnpj.getMessage());
         assertTrue(cpf.getMessage().startsWith("CPF do tomador invalido"), cpf.getMessage());
+        assertTrue(cpf.getMessage().contains("recebido: 3 posicoes"), cpf.getMessage());
+    }
+
+    // As mesmas recusas valem para o prestador (numa Dps montada a mao, com Id valido) e no leiaute 1.01.
+    @Test
+    void documentoDoPrestadorEDo101TambemSaoConferidos() {
+        Dps prestadorComOsDois = DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(),
+            inf -> comDocumentosDoPrestador(inf, "11222333000181", "11144477735"));
+        Dps prestadorCnpjSemDv = DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(),
+            inf -> comDocumentosDoPrestador(inf, "12ABC34501DEXX", null));
+        Dps prestadorCpfCurto = DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(),
+            inf -> comDocumentosDoPrestador(inf, null, "123"));
+        Dps tomadorCpfCurto101 = DpsFixtures.com(DpsFixtures.cpfSemEndereco(),
+            inf -> comTomador(inf, new Dps.Tomador(null, "111.444.777", "FULANO DE TAL", null, null, null)));
+
+        assertTrue(assertThrows(DpsXmlException.class, () -> builder.build(prestadorComOsDois)).getMessage()
+            .startsWith("Informe um documento so do prestador"));
+        assertTrue(assertThrows(DpsXmlException.class, () -> builder.build(prestadorCnpjSemDv)).getMessage()
+            .startsWith("CNPJ do prestador invalido"));
+        assertTrue(assertThrows(DpsXmlException.class, () -> builder.build(prestadorCpfCurto)).getMessage()
+            .startsWith("CPF do prestador invalido"));
+        assertTrue(assertThrows(DpsXmlException.class, () -> builder.build(tomadorCpfCurto101)).getMessage()
+            .startsWith("CPF do tomador invalido"));
+    }
+
+    // Troca so os documentos do prestador e mantem o Id, para o builder ser o primeiro a conferir.
+    private static Dps.InfDps comDocumentosDoPrestador(Dps.InfDps inf, String cnpj, String cpf) {
+        Dps.Prestador atual = inf.prestador();
+        Dps.Prestador novo = new Dps.Prestador(cnpj, cpf, atual.inscricaoMunicipal(), atual.telefone(),
+            atual.email(), atual.regimeTributario());
+        return new Dps.InfDps(inf.id(), inf.tipoAmbiente(), inf.dataHoraEmissao(), inf.versaoAplicativo(),
+            inf.serie(), inf.numero(), inf.dataCompetencia(), inf.tipoEmitente(), inf.codigoLocalEmissao(),
+            inf.substituicao(), novo, inf.tomador(), inf.servico(), inf.valores(), inf.ibsCbs());
     }
 
     // Sem documento do prestador no payload, o do certificado vai para o campo do tipo dele: o de um
@@ -203,9 +247,10 @@ class DpsLeiautesTest {
             new EmitirNfseRequest.PrestadorRequest(null, "111.444.777-35", null, null, null, 2, null, 0);
 
         String doCertificado = builder.build(pedido(semDocumento).toDps("111.444.777-35", Leiaute.V1_02));
+        String semGrupoPrestador = builder.build(pedido(null).toDps("111.444.777-35", Leiaute.V1_02));
         String doPayload = builder.build(pedido(comCpf).toDps("99999999000191", Leiaute.V1_02));
 
-        for (String xml : List.of(doCertificado, doPayload)) {
+        for (String xml : List.of(doCertificado, semGrupoPrestador, doPayload)) {
             assertTrue(xml.contains("Id=\"DPS311860110001114447773500001000000000000007\""), xml);
             assertTrue(xml.contains("<prest><CPF>11144477735</CPF>"), xml);
             assertFalse(xml.contains("<prest><CNPJ>"), xml);

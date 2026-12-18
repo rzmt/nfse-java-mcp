@@ -1,7 +1,10 @@
 package br.com.emissornfse.xml.evento;
 
+import br.com.emissornfse.Leiaute;
+import br.com.emissornfse.xml.XsdValidador;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,6 +49,22 @@ class CancelamentoNfseTest {
     @Test
     void shouldRejectDocumentWithWrongLength() {
         assertThrows(IllegalArgumentException.class, () -> cancelamento("123"));
+    }
+
+    // Chave e autor com o CNPJ alfanumerico (o autor com mascara e em minusculas): o pedido 1.02 segue o
+    // esquema oficial, e o autor sai normalizado.
+    @Test
+    void pedidoDeCancelamentoComCnpjAlfanumericoSegueOEsquema102() {
+        CancelamentoNfse cancelamento = new CancelamentoNfse(
+            "31186012112ABC34501DE350000000000000000000001ABCD5", "12.abc.345/01de-35",
+            OffsetDateTime.of(2026, 1, 15, 10, 0, 0, 0, ZoneOffset.ofHours(-3)), 1, "1",
+            "Cancelamento por erro na emissao", "1.0.0");
+
+        String xml = new PedidoRegistroEventoXmlBuilder().buildCancelamento(2, Leiaute.V1_02, cancelamento);
+
+        assertTrue(xml.contains("<CNPJAutor>12ABC34501DE35</CNPJAutor>"), xml);
+        assertEquals(List.of(),
+            XsdValidador.validar(xml, XsdValidador.Documento.PEDIDO_REGISTRO_EVENTO, Leiaute.V1_02));
     }
 
     // Com 14 posicoes mas letras no DV, o tamanho bate e o formato nao: a mensagem diz o formato.

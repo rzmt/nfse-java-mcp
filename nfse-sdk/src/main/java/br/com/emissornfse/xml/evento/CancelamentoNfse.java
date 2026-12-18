@@ -1,6 +1,7 @@
 package br.com.emissornfse.xml.evento;
 
 import br.com.emissornfse.Documentos;
+import br.com.emissornfse.internal.FormatoDocumento;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Objects;
@@ -43,8 +44,8 @@ public record CancelamentoNfse(
         }
         String documento = Documentos.normalizar(cpfCnpjAutor);
         if (!Documentos.ehCpf(documento) && !Documentos.ehCnpj(documento)) {
-            throw new IllegalArgumentException("CPF/CNPJ do autor invalido: " + Documentos.FORMATO_CPF + ", e "
-                + Documentos.FORMATO_CNPJ + " (recebido: " + documento.length() + " posicoes, sem a mascara).");
+            throw new IllegalArgumentException("CPF/CNPJ do autor invalido: " + FormatoDocumento.CPF + ", e "
+                + FormatoDocumento.CNPJ + " (recebido: " + documento.length() + " posicoes, sem a mascara).");
         }
         cpfCnpjAutor = documento;
         if (numeroPedido < 1 || numeroPedido > 999) {

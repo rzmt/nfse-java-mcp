@@ -83,7 +83,8 @@ Primeira versão como **emissor-nfse-br** (antes `nfse-java-mcp`). Sai como `0.5
   dígitos". O dígito verificador não é conferido.
 - Com certificado e-CPF e sem documento do prestador no payload, o CPF vai para o `<CPF>` do
   prestador (ia para o `<CNPJ>`, fora do esquema). Com `prestador.cpf` no payload, o CNPJ do
-  certificado não entra mais junto.
+  certificado não entra mais junto, nem no Id da DPS, que passa a ser o do CPF. O esquema JSON do
+  payload (`docs/schemas`) passa a aceitar um documento só por pessoa.
 - `emitir-de-exemplo` não herda mais o grupo de substituição do exemplo, e recusa trocar o valor do
   serviço quando o exemplo tem tributos federais em reais calculados sobre o valor original.
 

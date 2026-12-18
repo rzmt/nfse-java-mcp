@@ -19,10 +19,11 @@
     "valorServico": {"type": "number", "exclusiveMinimum": 0},
     "prestador": {
       "type": "object",
-      "description": "Sem cnpj nem cpf, o documento vem do certificado.",
+      "description": "Sem cnpj nem cpf, o documento vem do certificado (e-CPF no cpf, e-CNPJ no cnpj). Informe um ou outro, nao os dois.",
+      "not": {"required": ["cnpj", "cpf"]},
       "properties": {
-        "cnpj": {"type": "string"},
-        "cpf": {"type": "string"},
+        "cnpj": {"type": "string", "description": "12 letras ou digitos e 2 digitos verificadores, com ou sem mascara (o SDK grava sem mascara e em maiusculas). O CNPJ alfanumerico so no leiaute 1.02."},
+        "cpf": {"type": "string", "description": "11 digitos, com ou sem mascara."},
         "inscricaoMunicipal": {"type": "string"},
         "telefone": {"type": "string"},
         "email": {"type": "string", "format": "email"},
@@ -35,12 +36,12 @@
     },
     "tomador": {
       "type": "object",
-      "description": "Opcional: omita o grupo para emitir sem tomador. Quando informado, exige cnpj ou cpf e o nome. O endereco e opcional.",
+      "description": "Opcional: omita o grupo para emitir sem tomador. Quando informado, exige o nome e um documento so, cnpj ou cpf. O endereco e opcional.",
       "required": ["nome"],
-      "anyOf": [{"required": ["cnpj"]}, {"required": ["cpf"]}],
+      "oneOf": [{"required": ["cnpj"]}, {"required": ["cpf"]}],
       "properties": {
-        "cnpj": {"type": "string"},
-        "cpf": {"type": "string"},
+        "cnpj": {"type": "string", "description": "12 letras ou digitos e 2 digitos verificadores, com ou sem mascara (o SDK grava sem mascara e em maiusculas). O CNPJ alfanumerico so no leiaute 1.02."},
+        "cpf": {"type": "string", "description": "11 digitos, com ou sem mascara."},
         "nome": {"type": "string"},
         "codigoMunicipio": {"type": "string", "pattern": "^[0-9]{7}$"},
         "cep": {"type": "string"},
