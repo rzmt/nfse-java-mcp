@@ -77,6 +77,12 @@ public final class DpsXmlBuilder {
             }
         }
         validarBensMoveis(data, leiaute);
+        if (data.prestador() != null) {
+            validarDocumentos(data.prestador().cnpj(), data.prestador().cpf(), "prestador");
+        }
+        if (data.tomador() != null) {
+            validarDocumentos(data.tomador().cnpj(), data.tomador().cpf(), "tomador");
+        }
         if (!leiaute.aceitaCnpjAlfanumerico()) {
             recusarCnpjAlfanumerico(data.prestador() == null ? null : data.prestador().cnpj(), "prestador");
             recusarCnpjAlfanumerico(data.tomador() == null ? null : data.tomador().cnpj(), "tomador");
@@ -99,6 +105,28 @@ public final class DpsXmlBuilder {
             throw new DpsXmlException("O grupo IBSCBS/bensMoveis so e aceito no codigo 990401 (locacao de bens"
                 + " moveis); recebido cTribNac " + data.servico().codigoTributacaoNacional() + " (rejeicao E0967).");
         }
+    }
+
+    // O esquema so aceita o documento sem mascara e, no CNPJ alfanumerico, com letras maiusculas: o XML
+    // grava a forma normalizada (ver documento()). O que nao tem formato de CPF ou CNPJ para aqui, e o
+    // esquema aceita um documento so (CNPJ ou CPF). O DV nao e conferido.
+    private static void validarDocumentos(String cnpj, String cpf, String papel) {
+        if (hasText(cnpj) && hasText(cpf)) {
+            throw new DpsXmlException("Informe um documento so do " + papel + ": CNPJ ou CPF, nao os dois.");
+        }
+        if (hasText(cnpj) && !Documentos.ehCnpj(Documentos.normalizar(cnpj))) {
+            throw new DpsXmlException("CNPJ do " + papel + " invalido: " + Documentos.FORMATO_CNPJ
+                + " (recebido: " + Documentos.normalizar(cnpj).length() + " posicoes, sem a mascara).");
+        }
+        if (hasText(cpf) && !Documentos.ehCpf(Documentos.normalizar(cpf))) {
+            throw new DpsXmlException("CPF do " + papel + " invalido: " + Documentos.FORMATO_CPF
+                + " (recebido: " + Documentos.normalizar(cpf).length() + " posicoes, sem a mascara).");
+        }
+    }
+
+    // CPF e CNPJ vao para o XML sem mascara e em maiusculas, como o Id da DPS (DpsIdGenerator).
+    private static String documento(String valor) {
+        return hasText(valor) ? Documentos.normalizar(valor) : valor;
     }
 
     private static void recusarCnpjAlfanumerico(String cnpj, String papel) {
@@ -143,8 +171,8 @@ public final class DpsXmlBuilder {
 
     private void buildPrestador(Element parent, Dps.Prestador data) {
         Element prestador = element(parent, "prest");
-        append(prestador, "CNPJ", data.cnpj());
-        append(prestador, "CPF", data.cpf());
+        append(prestador, "CNPJ", documento(data.cnpj()));
+        append(prestador, "CPF", documento(data.cpf()));
         append(prestador, "IM", data.inscricaoMunicipal());
         append(prestador, "fone", data.telefone());
         append(prestador, "email", data.email());
@@ -166,8 +194,8 @@ public final class DpsXmlBuilder {
             return;
         }
         Element tomador = element(parent, "toma");
-        append(tomador, "CNPJ", data.cnpj());
-        append(tomador, "CPF", data.cpf());
+        append(tomador, "CNPJ", documento(data.cnpj()));
+        append(tomador, "CPF", documento(data.cpf()));
         append(tomador, "xNome", data.nome());
         if (data.endereco() != null) {
             buildEndereco(tomador, data.endereco());

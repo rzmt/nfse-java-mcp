@@ -1,5 +1,6 @@
 package br.com.emissornfse.api;
 
+import br.com.emissornfse.Documentos;
 import br.com.emissornfse.Leiaute;
 import br.com.emissornfse.xml.dps.Dps;
 import br.com.emissornfse.xml.dps.DpsIdGenerator;
@@ -71,8 +72,16 @@ public record EmitirNfseRequest(
      * "1.00" para o leiaute 1.01 e "1.02" para o leiaute 1.02.
      */
     public Dps toDps(String cpfCnpjCertificado, Leiaute leiautePadrao) {
-        String prestadorCnpj = valueOr(prestador == null ? null : prestador.cnpj(), cpfCnpjCertificado);
+        String prestadorCnpj = prestador == null ? null : prestador.cnpj();
         String prestadorCpf = prestador == null ? null : prestador.cpf();
+        // Sem documento do prestador no payload, vale o do certificado, no campo do tipo dele (e-CPF no <CPF>).
+        if (!hasText(prestadorCnpj) && !hasText(prestadorCpf)) {
+            if (cpfCnpjCertificado != null && Documentos.ehCpf(Documentos.normalizar(cpfCnpjCertificado))) {
+                prestadorCpf = cpfCnpjCertificado;
+            } else {
+                prestadorCnpj = cpfCnpjCertificado;
+            }
+        }
         String municipio = required(codigoMunicipio, "codigoMunicipio");
         String serieDps = valueOr(serie, "1");
         long numeroDps = required(numero, "numero");

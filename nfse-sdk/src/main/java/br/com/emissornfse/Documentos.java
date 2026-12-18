@@ -13,6 +13,11 @@ public final class Documentos {
     private static final Pattern CNPJ = Pattern.compile("[0-9A-Z]{12}[0-9]{2}");
     private static final Pattern SO_DIGITOS = Pattern.compile("[0-9]+");
 
+    /** O formato do CPF, para mensagens de erro. */
+    public static final String FORMATO_CPF = "o CPF tem 11 digitos";
+    /** O formato do CNPJ, numerico ou alfanumerico (IN RFB 2.229/2024), para mensagens de erro. */
+    public static final String FORMATO_CNPJ = "o CNPJ tem 12 letras ou digitos seguidos de 2 digitos verificadores";
+
     private Documentos() {
     }
 

@@ -20,7 +20,8 @@ public final class DpsIdGenerator {
 
         boolean cnpj = Documentos.ehCnpj(documento);
         if (!cnpj && !Documentos.ehCpf(documento)) {
-            throw new IllegalArgumentException("CPF/CNPJ do emitente deve ter 11 ou 14 digitos.");
+            throw new IllegalArgumentException("CPF/CNPJ do emitente invalido: " + Documentos.FORMATO_CPF + ", e "
+                + Documentos.FORMATO_CNPJ + " (recebido: " + documento.length() + " posicoes, sem a mascara).");
         }
         if (municipio.length() != 7) {
             throw new IllegalArgumentException("Codigo do municipio deve ter 7 digitos.");

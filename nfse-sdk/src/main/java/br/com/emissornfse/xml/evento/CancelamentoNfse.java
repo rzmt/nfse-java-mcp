@@ -43,7 +43,8 @@ public record CancelamentoNfse(
         }
         String documento = Documentos.normalizar(cpfCnpjAutor);
         if (!Documentos.ehCpf(documento) && !Documentos.ehCnpj(documento)) {
-            throw new IllegalArgumentException("CPF/CNPJ do autor deve ter 11 ou 14 digitos.");
+            throw new IllegalArgumentException("CPF/CNPJ do autor invalido: " + Documentos.FORMATO_CPF + ", e "
+                + Documentos.FORMATO_CNPJ + " (recebido: " + documento.length() + " posicoes, sem a mascara).");
         }
         cpfCnpjAutor = documento;
         if (numeroPedido < 1 || numeroPedido > 999) {

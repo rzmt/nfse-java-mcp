@@ -76,6 +76,14 @@ Primeira versão como **emissor-nfse-br** (antes `nfse-java-mcp`). Sai como `0.5
   [omartelo](https://github.com/omartelo) (#1, #2).
 - `CertificadoA1.cpfCnpj()` lê o documento do titular no nome comum (padrão ICP-Brasil) antes de
   procurar no restante do certificado, e não confunde o CNPJ da autoridade de registro com o do titular.
+- CPF e CNPJ do prestador e do tomador vão para o XML da DPS sem máscara e em maiúsculas, como já iam
+  para o Id. Antes, um CNPJ com máscara ou com letras minúsculas saía como veio, fora do esquema. Um
+  documento fora do formato, ou CNPJ e CPF juntos na mesma pessoa, é recusado antes de assinar; as
+  mensagens dizem o formato (12 letras ou dígitos e 2 dígitos verificadores) em vez de "11 ou 14
+  dígitos". O dígito verificador não é conferido.
+- Com certificado e-CPF e sem documento do prestador no payload, o CPF vai para o `<CPF>` do
+  prestador (ia para o `<CNPJ>`, fora do esquema). Com `prestador.cpf` no payload, o CNPJ do
+  certificado não entra mais junto.
 - `emitir-de-exemplo` não herda mais o grupo de substituição do exemplo, e recusa trocar o valor do
   serviço quando o exemplo tem tributos federais em reais calculados sobre o valor original.
 

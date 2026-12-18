@@ -1,6 +1,7 @@
 package br.com.emissornfse.xml.dps;
 
 import br.com.emissornfse.Leiaute;
+import br.com.emissornfse.api.EmitirNfseRequest;
 import br.com.emissornfse.certificate.CertificadoA1;
 import br.com.emissornfse.certificate.TestPkcs12Factory;
 import br.com.emissornfse.xml.XmlSigner;
@@ -135,6 +136,105 @@ class DpsLeiautesTest {
         assertValido(xml, Leiaute.V1_02);
         DpsXmlException recusa = assertThrows(DpsXmlException.class, () -> builder.build(dps101));
         assertTrue(recusa.getMessage().contains("leiaute 1.02"), recusa.getMessage());
+    }
+
+    // Com mascara ou em minusculas, CPF e CNPJ vao para o XML normalizados, como no Id da DPS. Vale para
+    // a Dps montada a mao (e pelo --tomador-cnpj da CLI) e para a montada pelo payload.
+    @Test
+    void cpfECnpjComMascaraOuMinusculasSaemNormalizados() {
+        Dps alfanumerico = DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(), inf -> comTomador(
+            DpsFixtures.comPrestador(inf, "12.abc.345/01de-35"),
+            new Dps.Tomador("11.222.333/0001-81", null, "EMPRESA FICTICIA", null, null, null)));
+        Dps comCpf = DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(),
+            inf -> comTomador(inf, new Dps.Tomador(null, "111.444.777-35", "FULANO DE TAL", null, null, null)));
+        Dps numerico101 = DpsFixtures.com(DpsFixtures.cpfSemEndereco(),
+            inf -> DpsFixtures.comPrestador(inf, "11.222.333/0001-81"));
+
+        String xml = builder.build(alfanumerico);
+        String xmlCpf = builder.build(comCpf);
+        String xml101 = builder.build(numerico101);
+
+        assertTrue(xml.contains("<prest><CNPJ>12ABC34501DE35</CNPJ>"), xml);
+        assertTrue(xml.contains("<toma><CNPJ>11222333000181</CNPJ>"), xml);
+        assertValido(xml, Leiaute.V1_02);
+        assertTrue(xmlCpf.contains("<toma><CPF>11144477735</CPF>"), xmlCpf);
+        assertValido(xmlCpf, Leiaute.V1_02);
+        assertTrue(xml101.contains("<prest><CNPJ>11222333000181</CNPJ>"), xml101);
+        assertValido(xml101, Leiaute.V1_01);
+    }
+
+    @Test
+    void payloadComCnpjMascaradoGeraXmlValido() {
+        EmitirNfseRequest pedido = new EmitirNfseRequest(null, "3118601", "1", 7L, null, new BigDecimal("100.00"),
+            new EmitirNfseRequest.PrestadorRequest("12.abc.345/01de-35", null, null, null, null, 2, null, 0),
+            new EmitirNfseRequest.TomadorRequest("12.ABC.345/01DE-35", null, "EMPRESA FICTICIA"),
+            new EmitirNfseRequest.ServicoRequest(null, "010101", null, "Servico de teste", null),
+            new EmitirNfseRequest.TributacaoRequest(1, 1, 0, null));
+
+        String xml = builder.build(pedido.toDps("99999999000191", Leiaute.V1_02));
+
+        assertTrue(xml.contains("<prest><CNPJ>12ABC34501DE35</CNPJ>"), xml);
+        assertTrue(xml.contains("<toma><CNPJ>12ABC34501DE35</CNPJ>"), xml);
+        assertValido(xml, Leiaute.V1_02);
+    }
+
+    // Fora do formato, o esquema 1.02 deixaria passar um CNPJ com letras no DV; o SDK recusa antes.
+    @Test
+    void documentoForaDoFormatoERecusadoComMensagemClara() {
+        Dps cnpjSemDv = DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(),
+            inf -> comTomador(inf, new Dps.Tomador("12ABC34501DEXX", null, "EMPRESA FICTICIA", null, null, null)));
+        Dps cpfCurto = DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(),
+            inf -> comTomador(inf, new Dps.Tomador(null, "123", "FULANO DE TAL", null, null, null)));
+
+        DpsXmlException cnpj = assertThrows(DpsXmlException.class, () -> builder.build(cnpjSemDv));
+        DpsXmlException cpf = assertThrows(DpsXmlException.class, () -> builder.build(cpfCurto));
+
+        assertTrue(cnpj.getMessage().startsWith("CNPJ do tomador invalido"), cnpj.getMessage());
+        assertTrue(cpf.getMessage().startsWith("CPF do tomador invalido"), cpf.getMessage());
+    }
+
+    // Sem documento do prestador no payload, o do certificado vai para o campo do tipo dele: o de um
+    // e-CPF no <CPF>. Com o CPF no payload, o CNPJ do certificado nao entra.
+    @Test
+    void cpfDoPrestadorVaiParaOCampoCpf() {
+        EmitirNfseRequest.PrestadorRequest semDocumento =
+            new EmitirNfseRequest.PrestadorRequest(null, null, null, null, null, 2, null, 0);
+        EmitirNfseRequest.PrestadorRequest comCpf =
+            new EmitirNfseRequest.PrestadorRequest(null, "111.444.777-35", null, null, null, 2, null, 0);
+
+        String doCertificado = builder.build(pedido(semDocumento).toDps("111.444.777-35", Leiaute.V1_02));
+        String doPayload = builder.build(pedido(comCpf).toDps("99999999000191", Leiaute.V1_02));
+
+        for (String xml : List.of(doCertificado, doPayload)) {
+            assertTrue(xml.contains("Id=\"DPS311860110001114447773500001000000000000007\""), xml);
+            assertTrue(xml.contains("<prest><CPF>11144477735</CPF>"), xml);
+            assertFalse(xml.contains("<prest><CNPJ>"), xml);
+            assertValido(xml, Leiaute.V1_02);
+        }
+    }
+
+    // O esquema aceita um documento so por pessoa (choice): com os dois, o SDK recusa antes de assinar.
+    @Test
+    void cnpjECpfJuntosSaoRecusados() {
+        Dps tomadorComOsDois = DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(), inf -> comTomador(inf,
+            new Dps.Tomador("11222333000181", "11144477735", "EMPRESA FICTICIA", null, null, null)));
+
+        DpsXmlException recusa = assertThrows(DpsXmlException.class, () -> builder.build(tomadorComOsDois));
+
+        assertTrue(recusa.getMessage().startsWith("Informe um documento so do tomador"), recusa.getMessage());
+    }
+
+    private static EmitirNfseRequest pedido(EmitirNfseRequest.PrestadorRequest prestador) {
+        return new EmitirNfseRequest(null, "3118601", "1", 7L, null, new BigDecimal("100.00"), prestador,
+            new EmitirNfseRequest.TomadorRequest("11.222.333/0001-81", null, "EMPRESA FICTICIA"),
+            new EmitirNfseRequest.ServicoRequest(null, "010101", null, "Servico de teste", null),
+            new EmitirNfseRequest.TributacaoRequest(1, 1, 0, null));
+    }
+
+    private static Dps.InfDps comTomador(Dps.InfDps inf, Dps.Tomador tomador) {
+        return new Dps.InfDps(inf.id(), inf.tipoAmbiente(), inf.dataHoraEmissao(), inf.versaoAplicativo(),
+            inf.serie(), inf.numero(), inf.dataCompetencia(), inf.tipoEmitente(), inf.codigoLocalEmissao(),
+            inf.substituicao(), inf.prestador(), tomador, inf.servico(), inf.valores(), inf.ibsCbs());
     }
 
     @Test
