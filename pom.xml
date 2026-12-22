@@ -46,7 +46,7 @@
         <jackson.version>2.18.2</jackson.version>
         <bouncycastle.version>1.78.1</bouncycastle.version>
         <xml-danfse-br.version>0.10.1</xml-danfse-br.version>
-        <pdfbox.version>2.0.36</pdfbox.version>
+        <pdfbox.version>2.0.37</pdfbox.version>
     </properties>
 
     <dependencyManagement>
@@ -69,10 +69,21 @@
                 <artifactId>xml-danfse-br</artifactId>
                 <version>${xml-danfse-br.version}</version>
             </dependency>
-            <!-- Mesma versao que o xml-danfse-br fixa: o openhtmltopdf 1.0.10 traria o PDFBox 2.0.24. -->
+            <!-- A familia do PDFBox junta e na versao que o xml-danfse-br traz desde a 0.10.1: o openhtmltopdf
+                 1.0.10 traria a 2.0.24, e fixar so o pdfbox misturava versoes com o xmpbox. -->
             <dependency>
                 <groupId>org.apache.pdfbox</groupId>
                 <artifactId>pdfbox</artifactId>
+                <version>${pdfbox.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>fontbox</artifactId>
+                <version>${pdfbox.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.pdfbox</groupId>
+                <artifactId>xmpbox</artifactId>
                 <version>${pdfbox.version}</version>
             </dependency>
         </dependencies>

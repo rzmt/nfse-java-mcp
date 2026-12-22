@@ -87,6 +87,8 @@ Primeira versão como **emissor-nfse-br** (antes `nfse-java-mcp`). Sai como `0.5
   payload (`docs/schemas`) passa a aceitar um documento só por pessoa.
 - `emitir-de-exemplo` não herda mais o grupo de substituição do exemplo, e recusa trocar o valor do
   serviço quando o exemplo tem tributos federais em reais calculados sobre o valor original.
+- A CLI juntava o PDFBox 2.0.36 (`pdfbox` e `fontbox`) com o `xmpbox` 2.0.37 que a `xml-danfse-br`
+  0.10.1 traz. A família inteira vai na 2.0.37.
 
 ### Descontinuado
 - `Nfse.danfse()`, `DanfseService` e o comando `pdf` da CLI: baixam o DANFSe da API oficial, que a
