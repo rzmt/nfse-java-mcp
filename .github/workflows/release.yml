@@ -1,8 +1,12 @@
 name: Release
 
-# Publica ao receber uma tag v*: o SDK vai para o Maven Central e a CLI vira anexo do GitHub Release.
+# Roda ao receber uma tag v*: o SDK vai para o Maven Central e a CLI vira anexo do GitHub Release.
 # Antes da primeira tag, o repositorio precisa dos secrets CENTRAL_USERNAME, CENTRAL_PASSWORD,
 # GPG_PRIVATE_KEY e GPG_PASSPHRASE, e a versao dos pom.xml nao pode ser -SNAPSHOT.
+#
+# Nada fica publico sozinho. O deploy deixa o bundle validado no Central Portal (Deployments), e o
+# GitHub Release sai como rascunho. Conferidos os arquivos, as assinaturas, a url e o scm, publique o
+# bundle no Central Portal e depois o rascunho.
 
 on:
   push:
@@ -36,7 +40,7 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} nao bate com a versao ${POM_VERSION} do pom.xml" >&2
             exit 1
           fi
-      - name: Publicar o SDK no Maven Central
+      - name: Enviar e validar o SDK no Central Portal (publicacao manual)
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
@@ -50,6 +54,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           cp nfse-cli/target/nfse-cli.jar "nfse-cli-${VERSION}.jar"
           gh release create "${GITHUB_REF_NAME}" \
+            --draft \
             --title "${GITHUB_REF_NAME}" \
             --notes "SDK no Maven Central: io.github.rzmt:emissor-nfse-br:${VERSION}. O jar anexo e a CLI (java -jar). Veja o CHANGELOG.md." \
             "nfse-cli-${VERSION}.jar"

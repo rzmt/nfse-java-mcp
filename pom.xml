@@ -1,6 +1,8 @@
+<!-- Os modulos herdam url e scm sem o sufixo /<artifactId> que o Maven acrescentaria. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.github.rzmt</groupId>
@@ -27,7 +29,9 @@
         </developer>
     </developers>
 
-    <scm>
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
         <connection>scm:git:https://github.com/rzmt/emissor-nfse-br.git</connection>
         <developerConnection>scm:git:git@github.com:rzmt/emissor-nfse-br.git</developerConnection>
         <url>https://github.com/rzmt/emissor-nfse-br</url>
@@ -115,7 +119,8 @@
     </build>
 
     <profiles>
-        <!-- Publicacao no Maven Central (Sonatype Central Portal). Ativar com: mvn -Prelease deploy
+        <!-- Envio ao Maven Central (Sonatype Central Portal). Ativar com: mvn -Prelease deploy
+             O deploy deixa o bundle validado no Central Portal; a publicacao e manual (autoPublish=false).
              Exige: token do Central em settings.xml (server id "central") e chave GPG. -->
         <profile>
             <id>release</id>
@@ -172,8 +177,11 @@
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
-                            <autoPublish>true</autoPublish>
-                            <waitUntil>published</waitUntil>
+                            <!-- O deploy deixa o bundle validado no Central Portal, e a publicacao e
+                                 manual: o Central nao tem volta, e antes vale conferir arquivos,
+                                 assinaturas, url e scm. -->
+                            <autoPublish>false</autoPublish>
+                            <waitUntil>validated</waitUntil>
                             <!-- So o SDK (e este POM pai) vai para o Maven Central. A CLI e uma
                                  aplicacao (fat jar) e fica fora do bundle, pelo artifactId. -->
                             <excludeArtifacts>
