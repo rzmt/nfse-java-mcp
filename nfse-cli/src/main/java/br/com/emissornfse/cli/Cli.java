@@ -207,7 +207,9 @@ public final class Cli {
                                             use o comando retomar com o arquivo indicado em xmlLogPath.
               emitir-de-exemplo --exemplo nota.xml [--numero N] [--descricao D] [--valor V]
                                             [--tomador-cpf X --tomador-nome Y] [--tomador-cnpj X]
+                                            [--versao 1.00|1.01|1.02]
                                             Reaproveita uma nota existente trocando so o que mudar.
+                                            O leiaute e o do exemplo, salvo se --versao pedir outro.
               retomar --xml dps-assinada.xml
                                             Retoma uma emissao pendente: consulta a Sefin e so reenvia a
                                             mesma DPS se a nota ainda nao existir.
@@ -226,7 +228,9 @@ public final class Cli {
               --ambiente homologacao|producao   Padrao: homologacao.
               --leiaute 1.01|1.02               Leiaute e endereco da Sefin. Padrao: 1.01. O 1.02 (NT 009)
                                                 aceita IBSCBS e CNPJ alfanumerico. Em emitir, o campo
-                                                versaoDps do payload tem prioridade.
+                                                versaoDps do payload tem prioridade. O emitir-de-exemplo e
+                                                o retomar usam a versao da DPS (no emitir-de-exemplo, o
+                                                --versao troca).
               --sefin-url URL                   Troca a URL base da Sefin do ambiente e leiaute em uso
                                                 (ou env NFSE_SEFIN_URL). Ex.: testar na producao restrita
                                                 https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional

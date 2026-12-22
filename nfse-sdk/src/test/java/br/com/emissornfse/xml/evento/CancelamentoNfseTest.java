@@ -77,4 +77,62 @@ class CancelamentoNfseTest {
             erro.getMessage());
         assertTrue(erro.getMessage().contains("recebido: 14 posicoes"), erro.getMessage());
     }
+
+    // No 1.01 a chave so tem digitos: a chave com letras para antes de assinar, com a causa, mesmo com o
+    // autor numerico. No 1.02 a mesma chave segue o esquema.
+    @Test
+    void chaveComLetrasNoCancelamento101TemRecusaClara() {
+        CancelamentoNfse cancelamento = comChave("31186012112abc34501de350000000000000000000001abcd5");
+
+        PedidoRegistroEventoXmlException erro = assertThrows(PedidoRegistroEventoXmlException.class,
+            () -> new PedidoRegistroEventoXmlBuilder().buildCancelamento(2, Leiaute.V1_01, cancelamento));
+
+        assertTrue(erro.getMessage().contains("so existe no leiaute 1.02"), erro.getMessage());
+        assertTrue(erro.getMessage().contains("--leiaute 1.02"), erro.getMessage());
+        String xml102 = new PedidoRegistroEventoXmlBuilder().buildCancelamento(2, Leiaute.V1_02, cancelamento);
+        assertTrue(xml102.contains("<chNFSe>31186012112ABC34501DE350000000000000000000001ABCD5</chNFSe>"), xml102);
+        assertEquals(List.of(),
+            XsdValidador.validar(xml102, XsdValidador.Documento.PEDIDO_REGISTRO_EVENTO, Leiaute.V1_02));
+    }
+
+    @Test
+    void chaveComSimboloDizOCaractereEAPosicao() {
+        IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
+            () -> comChave(CHAVE.substring(0, 49) + "-"));
+
+        assertEquals("Chave de acesso da NFS-e aceita so digitos e letras (recebido: '-' na posicao 50).",
+            erro.getMessage());
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> comChave(CHAVE.substring(1)))
+            .getMessage().contains("deve ter 50 posicoes (recebido: 49)"));
+    }
+
+    @Test
+    void chaveComLetraForaDoLugarERecusadaNo102() {
+        CancelamentoNfse cancelamento = comChave("A" + CHAVE.substring(1));
+
+        PedidoRegistroEventoXmlException erro = assertThrows(PedidoRegistroEventoXmlException.class,
+            () -> new PedidoRegistroEventoXmlBuilder().buildCancelamento(2, Leiaute.V1_02, cancelamento));
+
+        assertTrue(erro.getMessage().contains("fora do formato do leiaute 1.02"), erro.getMessage());
+    }
+
+    @Test
+    void autorComCnpjAlfanumericoNo101CitaOLeiaute() {
+        PedidoRegistroEventoXmlException erro = assertThrows(PedidoRegistroEventoXmlException.class,
+            () -> new PedidoRegistroEventoXmlBuilder().buildCancelamento(2, Leiaute.V1_01, cancelamento("12ABC34501DE35")));
+
+        assertTrue(erro.getMessage().endsWith("use o leiaute 1.02 (Leiaute.V1_02 no SDK, --leiaute 1.02 na CLI)."),
+            erro.getMessage());
+    }
+
+    private static CancelamentoNfse comChave(String chave) {
+        return new CancelamentoNfse(
+            chave,
+            "11.222.333/0001-81",
+            OffsetDateTime.of(2026, 1, 15, 10, 0, 0, 0, ZoneOffset.ofHours(-3)),
+            1,
+            "1",
+            "Cancelamento por erro na emissao",
+            "1.0.0");
+    }
 }

@@ -204,6 +204,8 @@ java -jar $JAR emitir-de-exemplo --exemplo nota-antiga.xml --numero 123 \
   --tomador-cpf 11144477735 --tomador-nome "Fulano" --descricao "Consultoria" --valor 250.00
 ```
 
+A DPS sai na versão do exemplo; para gerá-la no leiaute 1.02, acrescente `--versao 1.02`.
+
 ## Ambientes e segurança
 
 - **Homologação é o padrão.** Use para testar à vontade.

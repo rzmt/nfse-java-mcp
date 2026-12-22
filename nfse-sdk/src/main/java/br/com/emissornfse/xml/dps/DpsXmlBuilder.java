@@ -2,6 +2,7 @@ package br.com.emissornfse.xml.dps;
 
 import br.com.emissornfse.Documentos;
 import br.com.emissornfse.Leiaute;
+import br.com.emissornfse.internal.ChaveAcesso;
 import br.com.emissornfse.internal.FormatoDocumento;
 import java.io.StringWriter;
 import java.math.BigDecimal;
@@ -33,6 +34,14 @@ public final class DpsXmlBuilder {
     private static final String DESTINATARIO_E_O_TOMADOR = "0";
     /** {@code cTribNac} da locacao de bens moveis (subitem 99.04.01). */
     static final String CODIGO_LOCACAO_BENS_MOVEIS = "990401";
+    /**
+     * Como pedir o leiaute 1.02, no fim das mensagens do que so existe nele. Quando o payload traz
+     * versaoDps, e ele que decide a versao da DPS, acima do leiaute pedido no SDK ou no --leiaute; o
+     * emitir-de-exemplo usa a versao do exemplo, que so o --versao troca.
+     */
+    static final String USE_O_102 = "gere a DPS com versao=\"1.02\": versaoDps \"1.02\" no payload (quando vem,"
+        + " ele prevalece) ou, sem ele, Leiaute.V1_02 no SDK e --leiaute 1.02 no emitir da CLI;"
+        + " no emitir-de-exemplo, --versao 1.02.";
 
     /** Formata um instante no fuso oficial (America/Sao_Paulo), p/ dhEmi e dhEvento. */
     public static String formatarDataHora(OffsetDateTime dataHora) {
@@ -65,16 +74,16 @@ public final class DpsXmlBuilder {
     private static void validar(Dps.InfDps data, Leiaute leiaute) {
         if (data.ibsCbs() != null && leiaute != Leiaute.V1_02) {
             throw new DpsXmlException(
-                "O grupo IBSCBS so e gerado no leiaute 1.02: informe versao=\"1.02\" na DPS.");
+                "O grupo IBSCBS so e gerado no leiaute 1.02: " + USE_O_102);
         }
         if (leiaute != Leiaute.V1_02) {
             Dps.RegimeTributario regime = data.prestador() == null ? null : data.prestador().regimeTributario();
             if (regime != null && regime.regimeApuracaoIbsCbsSimplesNacional() != null) {
                 throw new DpsXmlException(
-                    "regApIBSCBSSN so existe no leiaute 1.02: informe versao=\"1.02\" na DPS.");
+                    "regApIBSCBSSN so existe no leiaute 1.02: " + USE_O_102);
             }
             if (data.servico() != null && hasText(data.servico().codigoAtividadeSimplesNacional())) {
-                throw new DpsXmlException("cAtvSN so existe no leiaute 1.02: informe versao=\"1.02\" na DPS.");
+                throw new DpsXmlException("cAtvSN so existe no leiaute 1.02: " + USE_O_102);
             }
         }
         validarBensMoveis(data, leiaute);
@@ -87,6 +96,23 @@ public final class DpsXmlBuilder {
         if (!leiaute.aceitaCnpjAlfanumerico()) {
             recusarCnpjAlfanumerico(data.prestador() == null ? null : data.prestador().cnpj(), "prestador");
             recusarCnpjAlfanumerico(data.tomador() == null ? null : data.tomador().cnpj(), "tomador");
+        }
+        validarChaveSubstituida(data.substituicao(), leiaute);
+    }
+
+    // chSubstda e uma TSChaveNFSe: o XML grava a chave em maiusculas, e a que o esquema do leiaute recusaria
+    // para aqui com a causa (letras so no 1.02).
+    private static void validarChaveSubstituida(Dps.Substituicao substituicao, Leiaute leiaute) {
+        if (substituicao == null) {
+            return;
+        }
+        if (!hasText(substituicao.chaveSubstituida())) {
+            throw new DpsXmlException("Informe a chave da NFS-e substituida (chSubstda).");
+        }
+        String problema = ChaveAcesso.problema(ChaveAcesso.normalizar(substituicao.chaveSubstituida()), leiaute,
+            "A chave da NFS-e substituida (chSubstda)", USE_O_102);
+        if (problema != null) {
+            throw new DpsXmlException(problema);
         }
     }
 
@@ -133,7 +159,7 @@ public final class DpsXmlBuilder {
     private static void recusarCnpjAlfanumerico(String cnpj, String papel) {
         if (cnpj != null && Documentos.ehCnpjAlfanumerico(Documentos.normalizar(cnpj))) {
             throw new DpsXmlException("CNPJ alfanumerico do " + papel
-                + " so e aceito no leiaute 1.02: informe versao=\"1.02\" na DPS.");
+                + " so e aceito no leiaute 1.02: " + USE_O_102);
         }
     }
 
@@ -165,7 +191,7 @@ public final class DpsXmlBuilder {
             return;
         }
         Element substituicao = element(parent, "subst");
-        append(substituicao, "chSubstda", data.chaveSubstituida());
+        append(substituicao, "chSubstda", ChaveAcesso.normalizar(data.chaveSubstituida()));
         append(substituicao, "cMotivo", data.codigoMotivo());
         append(substituicao, "xMotivo", data.descricaoMotivo());
     }

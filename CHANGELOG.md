@@ -87,6 +87,15 @@ Primeira versão como **emissor-nfse-br** (antes `nfse-java-mcp`). Sai como `0.5
   payload (`docs/schemas`) passa a aceitar um documento só por pessoa.
 - `emitir-de-exemplo` não herda mais o grupo de substituição do exemplo, e recusa trocar o valor do
   serviço quando o exemplo tem tributos federais em reais calculados sobre o valor original.
+- A chave da NFS-e substituída (`chSubstda`) vai para o XML em maiúsculas, e a chave que o esquema do
+  leiaute recusaria (com letras no 1.01, ou fora do formato) para antes de assinar, com a causa. O mesmo
+  vale para a chave do cancelamento: no 1.01, uma chave com letras e o autor numérico só eram recusados
+  pela Sefin.
+- As mensagens do que só existe no leiaute 1.02 dizem como pedi-lo: `versaoDps` no payload (quando vem,
+  prevalece), `Leiaute.V1_02` no SDK, `--leiaute 1.02` no `emitir` e `--versao 1.02` no `emitir-de-exemplo`,
+  opção que passa a constar no uso da CLI. Antes diziam só "informe versao=1.02 na DPS".
+- Uma chave de cancelamento com 50 posições e um símbolo era recusada com "deve ter 50 posições"; a
+  mensagem agora diz o caractere e a posição.
 - A CLI juntava o PDFBox 2.0.36 (`pdfbox` e `fontbox`) com o `xmpbox` 2.0.37 que a `xml-danfse-br`
   0.10.1 traz. A família inteira vai na 2.0.37.
 

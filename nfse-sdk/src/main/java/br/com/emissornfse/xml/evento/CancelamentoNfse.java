@@ -38,9 +38,17 @@ public record CancelamentoNfse(
         if (chaveAcesso.isEmpty()) {
             throw new IllegalArgumentException("Chave de acesso da NFS-e e obrigatoria.");
         }
-        if (!chaveAcesso.matches("[0-9A-Z]{50}")) {
+        if (chaveAcesso.length() != 50) {
             throw new IllegalArgumentException(
                 "Chave de acesso da NFS-e deve ter 50 posicoes (recebido: " + chaveAcesso.length() + ").");
+        }
+        // O formato de cada leiaute (letras so no 1.02, e so em certas posicoes) fica no pedido de evento.
+        for (int i = 0; i < chaveAcesso.length(); i++) {
+            char c = chaveAcesso.charAt(i);
+            if ((c < '0' || c > '9') && (c < 'A' || c > 'Z')) {
+                throw new IllegalArgumentException("Chave de acesso da NFS-e aceita so digitos e letras (recebido: '"
+                    + c + "' na posicao " + (i + 1) + ").");
+            }
         }
         String documento = Documentos.normalizar(cpfCnpjAutor);
         if (!Documentos.ehCpf(documento) && !Documentos.ehCnpj(documento)) {

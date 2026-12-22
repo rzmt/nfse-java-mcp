@@ -105,6 +105,41 @@ class DpsLeiautesTest {
         GoldenFile.assertMatches("dps-substituicao-v1.00.xml", xml101);
     }
 
+    // chSubstda e uma TSChaveNFSe: vai em maiusculas, e a chave que o esquema do leiaute recusaria para
+    // antes, com a causa.
+    @Test
+    void chaveSubstituidaVaiEmMaiusculasEComOFormatoDoLeiaute() {
+        String alfanumerica = "31186012112abc34501de350000000000000000000001abcd5";
+        String xml102 = builder.build(DpsFixtures.com(DpsFixtures.leiaute102ComIbsCbs(),
+            inf -> DpsFixtures.comSubstituicao(inf, substituicao(" " + alfanumerica + " "))));
+        assertTrue(xml102.contains("<chSubstda>31186012112ABC34501DE350000000000000000000001ABCD5</chSubstda>"),
+            xml102);
+        assertValido(xml102, Leiaute.V1_02);
+
+        String comLetrasNo101 = recusa(DpsFixtures.pjComEndereco(), alfanumerica);
+        assertTrue(comLetrasNo101.contains("so existe no leiaute 1.02"), comLetrasNo101);
+        assertTrue(comLetrasNo101.contains("--leiaute 1.02"), comLetrasNo101);
+
+        String curta = recusa(DpsFixtures.pjComEndereco(), DpsFixtures.CHAVE_NFSE.substring(1));
+        assertTrue(curta.contains("fora do formato do leiaute 1.01: 50 digitos (recebido: 49 posicoes)"), curta);
+
+        // Letra fora do CNPJ e das posicoes 46 a 49: nem o 1.02 aceita.
+        String letraNoMunicipio = recusa(DpsFixtures.leiaute102ComIbsCbs(), "A" + DpsFixtures.CHAVE_NFSE.substring(1));
+        assertTrue(letraNoMunicipio.contains("fora do formato do leiaute 1.02"), letraNoMunicipio);
+
+        String semChave = recusa(DpsFixtures.leiaute102ComIbsCbs(), " ");
+        assertTrue(semChave.contains("Informe a chave da NFS-e substituida"), semChave);
+    }
+
+    private static Dps.Substituicao substituicao(String chave) {
+        return new Dps.Substituicao(chave, "99", "Valor do servico informado errado");
+    }
+
+    private String recusa(Dps base, String chave) {
+        return assertThrows(DpsXmlException.class, () -> builder.build(
+            DpsFixtures.com(base, inf -> DpsFixtures.comSubstituicao(inf, substituicao(chave))))).getMessage();
+    }
+
     @Test
     void retencoesFederaisSeguemOEsquemaNosDoisLeiautes() {
         Dps.Tributacao comRetencoes = new Dps.Tributacao(1, 2, 0, null, RETENCOES);
@@ -136,6 +171,11 @@ class DpsLeiautesTest {
         assertValido(xml, Leiaute.V1_02);
         DpsXmlException recusa = assertThrows(DpsXmlException.class, () -> builder.build(dps101));
         assertTrue(recusa.getMessage().contains("leiaute 1.02"), recusa.getMessage());
+        // A dica cobre as tres entradas, e o emitir-de-exemplo, que nao le o --leiaute.
+        for (String entrada : List.of("versaoDps \"1.02\" no payload (quando vem, ele prevalece)",
+                "Leiaute.V1_02 no SDK", "--leiaute 1.02 no emitir", "no emitir-de-exemplo, --versao 1.02")) {
+            assertTrue(recusa.getMessage().contains(entrada), recusa.getMessage());
+        }
 
         Dps mascarado101 = DpsFixtures.com(DpsFixtures.cpfSemEndereco(),
             inf -> DpsFixtures.comPrestador(inf, "12.abc.345/01de-35"));
